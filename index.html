@@ -913,7 +913,7 @@ const MIXTYPES = ['สีพื้น', 'เมทัลลิก', 'มุก',
 
 /* ฟังก์ชันที่แค่อ่าน: เก็บผลไว้ใช้ซ้ำจนกว่าข้อมูลจะเปลี่ยน (หลังบ้านเปิดหน้าไวขึ้น) */
 /** คำสั่งที่เขียนข้อมูล (หลังเรียกต้องล้างแคชและเช็กเวอร์ชันใหม่) · ที่เหลือเป็นคำสั่งอ่านอย่างเดียว */
-const WRITES = {}; ['returnBill', 'boAddOpening', 'boAdjustPoints', 'boArchive', 'boBulkForm', 'boBulkOpt', 'boCount', 'boDeleteCats', 'boDeleteProducts', 'boImportCustomers', 'boImportLoyverse', 'boImportPack', 'notifySetup', 'notifyTest', 'notifyCapture', 'notifyForget', 'boImportStock', 'boReceive', 'boReceivePayment', 'boSaveAddons', 'boSaveCats', 'boSaveCustomer', 'boSaveProduct', 'boSaveProducts', 'boSaveSettings', 'boSaveStaff', 'boSaveTiers', 'boSetActive', 'boSetMain', 'boSetUnit', 'boSortProducts', 'boStockOffAll', 'boStockTrack', 'boWipeBills', 'boWithdrawDelete', 'closeDay', 'custPay', 'custSave', 'drawerCash', 'saveSale', 'shiftCash', 'shiftClose', 'shiftOpen', 'voidBill', 'withdraw', 'withdrawDelete', 'boUploadImage', 'boTaxSave', 'boTaxVoid'].forEach((k) => { WRITES[k] = 1; });
+const WRITES = {}; ['returnBill', 'boAddOpening', 'boAdjustPoints', 'boArchive', 'boBulkForm', 'boBulkOpt', 'boCount', 'boDeleteCats', 'boDeleteProducts', 'boImportCustomers', 'boImportLoyverse', 'boImportPack', 'saveShopColor', 'notifySetup', 'notifyTest', 'notifyCapture', 'notifyForget', 'boImportStock', 'boReceive', 'boReceivePayment', 'boSaveAddons', 'boSaveCats', 'boSaveCustomer', 'boSaveProduct', 'boSaveProducts', 'boSaveSettings', 'boSaveStaff', 'boSaveTiers', 'boSetActive', 'boSetMain', 'boSetUnit', 'boSortProducts', 'boStockOffAll', 'boStockTrack', 'boWipeBills', 'boWithdrawDelete', 'closeDay', 'custPay', 'custSave', 'drawerCash', 'saveSale', 'shiftCash', 'shiftClose', 'shiftOpen', 'voidBill', 'withdraw', 'withdrawDelete', 'boUploadImage', 'boTaxSave', 'boTaxVoid'].forEach((k) => { WRITES[k] = 1; });
 const READS = { boStaff: 1, boPromoData: 1, boDrawer: 1, boDebts: 1, boProducts: 1, boCats: 1, boAddons: 1, boSettings: 1, boCustomers: 1, boPoints: 1, boReceiveLog: 1 };
 const CACHE = {};
 let BC = null; try { BC = new BroadcastChannel('pos-data'); BC.onmessage = () => checkVer(true); } catch (e) { BC = null; }
@@ -1098,8 +1098,8 @@ function loadInit(quiet, force) {
 function loadColors() {
   if (D.colors) return Promise.resolve();
   const force = !!D.colorsForce; D.colorsForce = false;
-  const use = (r) => { D.colors = (r.colors || []).filter((c) => !/[\u0E00-\u0E7F]/.test(String(c.name || '') + String(c.code || ''))).map(cleanColor); D.colorsErr = r.error || ''; };
-  const snap = LS.get('colorsSnap', null), link = (D.settings || {})['ลิงก์ไฟล์ colour'] || '';
+  const use = (r) => { D.colors = (r.colors || []).filter((c) => c.shop || !/[\u0E00-\u0E7F]/.test(String(c.name || '') + String(c.code || ''))).map(cleanColor); D.colorsErr = r.error || ''; };
+  const st0 = D.settings || {}, snap = LS.get('colorsSnap', null), link = [st0['ลิงก์ไฟล์ colour'] || '', st0['ไฟล์ colour อ่านตั้งแต่แถว'], st0['ไฟล์ colour อ่านถึงแถว'], 'v2'].join('|');
   if (!force && snap && snap.link === link && Date.now() - snap.at < 12 * 3600e3 && (snap.r.colors || []).length) { use(snap.r); return Promise.resolve(); }
   return call('getColors', force).then((r) => { use(r); if (!r.error) LS.set('colorsSnap', { at: Date.now(), link: link, r: r }); }).catch((e) => { if (snap && snap.r) { use(snap.r); return; } D.colors = []; D.colorsErr = e.message; });
 }
@@ -1797,7 +1797,7 @@ function drawMix() {
   const brands = ['ทั้งหมด'].concat(Array.from(new Set(D.colors.map((c) => c.brand))).sort((a, b) => (a === 'สีร้าน') - (b === 'สีร้าน') || a.localeCompare(b)));
   const c = cust();
   const sel = M.pick ? '<div class="picked"><div style="flex:1"><b class="mono" style="font-size:18px">' + esc(M.pick.code || '-') + '</b><div>' + esc(M.pick.name) + '</div></div><button class="btn2" data-a="mixunpick">เปลี่ยนสี</button></div>' :
-    M.manual ? '<div class="g2"><label class="lab">ยี่ห้อรถ<input class="inp" data-i="mixname" value="' + esc(M.name) + '" placeholder="เช่น TOYOTA" autofocus></label><label class="lab">รหัสสี<input class="inp mono" data-i="mixcode" value="' + esc(M.code) + '" placeholder="เช่น 040"></label></div><button class="linkbtn" data-a="mixmanual">กลับไปเลือกจากรายการ</button>' :
+    M.manual ? '<div class="g2"><label class="lab">ยี่ห้อรถ<input class="inp" data-i="mixname" value="' + esc(M.name) + '" placeholder="เช่น TOYOTA" autofocus></label><label class="lab">รหัสสี<input class="inp mono" data-i="mixcode" value="' + esc(M.code) + '" placeholder="เช่น 040"></label></div><button class="linkbtn" data-a="mixsavecol">💾 บันทึกสีนี้ไว้ ครั้งหน้าค้นหาเจอ</button><button class="linkbtn" data-a="mixmanual">กลับไปเลือกจากรายการ</button>' :
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><select class="inp" data-c="mixbrand" aria-label="ยี่ห้อรถ" style="width:170px">' + brands.map((b) => '<option' + (b === M.brand ? ' selected' : '') + '>' + esc(b) + '</option>').join('') + '</select>' +
     '<input class="inp" style="flex:1 1 220px;width:auto" data-i="mixq" aria-label="ค้นหาสี" placeholder="พิมพ์รหัสหรือชื่อสี เช่น NH-904M" value="' + esc(M.q) + '" autocomplete="off"></div><div id="mixres"></div>' +
     '<button class="linkbtn" data-a="mixmanual">ไม่มีในรายการ? ใส่รหัสเอง</button>';
@@ -1816,7 +1816,7 @@ function drawMixRes() {
   if (q) { const qn = q.replace(/[\s\-_.]+/g, ''); list = list.filter((c) => { const t = (c.code + ' ' + c.name + ' ' + c.brand + ' ' + (c.orig || '')).toLowerCase(); return t.includes(q) || (qn && t.replace(/[\s\-_.]+/g, '').includes(qn)); }); }
   MIXRES = list.slice(0, 15);
   if (!q && M.brand === 'ทั้งหมด') { box.innerHTML = '<div class="mute">มีสีในไฟล์ colour ' + D.colors.length + ' รายการ · พิมพ์รหัสสี ชื่อสี หรือยี่ห้อรถ เพื่อค้นหา</div>'; return; }
-  box.innerHTML = MIXRES.length ? '<div class="mixres">' + MIXRES.map((c, i) => '<button data-a="mixpick" data-n="' + i + '"><b>' + esc(c.brand === 'สีร้าน' ? 'สีร้าน' : c.brand) + '</b><b class="mono">' + esc(c.code || '-') + '</b>' + (c.name ? '<span class="mute">' + esc(c.name) + '</span>' : '') + '</button>').join('') + '</div>' + (list.length > 15 ? '<div class="mute">พบ ' + list.length + ' รายการ พิมพ์เพิ่มเพื่อให้แคบลง</div>' : '') : '<div class="mute">ไม่พบสี ลองพิมพ์คำอื่น หรือใส่รหัสเอง</div>';
+  box.innerHTML = MIXRES.length ? '<div class="mixres">' + MIXRES.map((c, i) => '<button data-a="mixpick" data-n="' + i + '"><b>' + esc(c.brand === 'สีร้าน' ? 'สีร้าน' : c.brand) + '</b><b class="mono">' + esc(c.code || '-') + '</b>' + (c.name ? '<span class="mute">' + esc(c.name) + '</span>' : '') + (c.shop ? '<span class="pill" style="font-size:11px;margin-left:6px">ร้านเพิ่ม</span>' : '') + '</button>').join('') + '</div>' + (list.length > 15 ? '<div class="mute">พบ ' + list.length + ' รายการ พิมพ์เพิ่มเพื่อให้แคบลง</div>' : '') : '<div class="mute">ไม่พบสี ลองพิมพ์คำอื่น หรือใส่รหัสเอง</div>';
 }
 /* สีผสมแบบเลือกทีละขั้น (หมวดย่อยแบบสีผสม): ยี่ห้อสี → ยี่ห้อรถ/รหัสสี → ประเภทสี → ขนาด → ราคา */
 /** หมวดที่มีทั้งสีผสมและสีขึ้นเบอร์: S.mixOpen[หมวด] = 'mix' | 'num' | '' (ย่อทั้งคู่) */
@@ -1865,7 +1865,7 @@ function cleanColor(c) {
   const nc = norm(code);
   if (nc && norm(rest).indexOf(nc) === 0) { let i = 0, k = 0; while (i < rest.length && k < nc.length) { if (norm(rest[i]) === nc[k]) k++; i++; } rest = rest.slice(i).replace(/^[\s\-_]+/, ''); }
   else rest = rest.split(/\s+/).filter((t) => t && (!nc || norm(t) !== nc)).join(' ');
-  return { code: code, name: rest, brand: brand, orig: orig, raw: raw };
+  return { code: code, name: rest, brand: brand, orig: orig, raw: raw, shop: !!c.shop };
 }
 function mixColorHtml() {
   const M = S.mix;
@@ -1873,7 +1873,7 @@ function mixColorHtml() {
   // ไม่แสดงปุ่มยี่ห้อรถ (เยอะเกิน) ใช้ช่องค้นหาอย่างเดียว
   M.brand = 'ทั้งหมด';
   const carChips = '';
-  if (M.manual) return carChips + '<div class="g2"><label class="lab">ยี่ห้อรถ<input class="inp" data-i="mixname" value="' + esc(M.name) + '" placeholder="เช่น TOYOTA" autofocus></label><label class="lab">รหัสสี<input class="inp mono" data-i="mixcode" value="' + esc(M.code) + '" placeholder="เช่น 040"></label></div><button class="linkbtn" data-a="mixmanual">กลับไปค้นจากรายการสี</button>';
+  if (M.manual) return carChips + '<div class="g2"><label class="lab">ยี่ห้อรถ<input class="inp" data-i="mixname" value="' + esc(M.name) + '" placeholder="เช่น TOYOTA" autofocus></label><label class="lab">รหัสสี<input class="inp mono" data-i="mixcode" value="' + esc(M.code) + '" placeholder="เช่น 040"></label></div><button class="linkbtn" data-a="mixsavecol">💾 บันทึกสีนี้ไว้ ครั้งหน้าค้นหาเจอ</button><button class="linkbtn" data-a="mixmanual">กลับไปค้นจากรายการสี</button>';
   return carChips + '<div class="qwrap"><input class="inp" id="mixq" data-i="mixq" aria-label="ค้นหาสี" placeholder="พิมพ์รหัสสี ชื่อสี หรือยี่ห้อรถ เช่น NH-904M, HONDA (ไม่ใส่ก็ได้)" value="' + esc(M.q) + '" autocomplete="off"><button class="qclr" data-a="mixqclr" aria-label="ล้างการค้นหา"' + (M.q ? '' : ' hidden') + '>✕</button></div><div id="mixres"></div>' +
     '<button class="linkbtn" data-a="mixmanual">ไม่มีในรายการ? ใส่รหัสเอง</button>';
 }
@@ -4434,7 +4434,7 @@ const SET_SECTIONS = [
   { id: 'shop', name: 'ข้อมูลร้าน', icon: '🏪', keys: ['ชื่อร้าน', 'ที่อยู่', 'เบอร์โทร', 'คำอธิบายร้าน', 'ข้อความท้ายใบเสร็จ', 'บัญชีธนาคาร', 'หัวข้อใบวางบิล', 'เลขประจำตัวผู้เสียภาษี', 'ราคารวม VAT 7% แล้ว'] },
   { id: 'printer', name: 'เครื่องพิมพ์และใบเสร็จ', icon: '🖨', keys: ['ชื่อเครื่องพิมพ์', 'IP เครื่องพิมพ์', 'ความกว้างกระดาษ (มม.)', 'พิมพ์ใบเสร็จอัตโนมัติ', 'พิมพ์ 2 ใบสำหรับบิลเครดิต'] },
   { id: 'sale', name: 'การขายและสต็อก', icon: '🧾', keys: ['ห้ามขายเกินสต็อก', 'เครดิตอู่ตั้งต้น (วัน)', 'เงินทอนตั้งต้นต่อวัน'] },
-  { id: 'mix', name: 'สีผสม', icon: '🎨', keys: ['ลิงก์ไฟล์ colour', 'ชื่อแท็บในไฟล์ colour', 'ส่วนลดสีผสมสำหรับราคาส่ง (%)'] },
+  { id: 'mix', name: 'สีผสม', icon: '🎨', keys: ['ลิงก์ไฟล์ colour', 'ชื่อแท็บในไฟล์ colour', 'ไฟล์ colour อ่านตั้งแต่แถว', 'ไฟล์ colour อ่านถึงแถว', 'ส่วนลดสีผสมสำหรับราคาส่ง (%)'] },
   { id: 'staff', name: 'รหัสเจ้าของร้าน', icon: '🔒', keys: ['รหัสเจ้าของร้าน (PIN)'] },
   { id: 'ai', name: 'AI', icon: '✨', keys: ['Gemini API key', 'AI model'] },
   { id: 'data', name: 'ข้อมูลเก่า / ลบบิล', icon: '🗄', keys: [] },
@@ -5314,6 +5314,16 @@ const ACT = {
   cstop: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); const q = $('#q'); if (q) setTimeout(() => q.focus(), 250); },
   cat: (d) => { if (S.cat !== d.n && S.mix) Object.assign(S.mix, { ty: null, sz: null, pb: null, priceEdited: false, price: '' }); S.cat = d.n; S.sub = ''; S.q = ''; const q = $('#q'); if (q) q.value = ''; drawCats(); drawGrid(); scrollToList(); },
   add: (d) => { const p = prodBy(d.k); if (p && isUnits(p) && isMob()) { openUnitPick(d.k); return; } if (p && isUnits(p)) { toast('กดเลือกหน่วยที่จะขาย (' + [p.sub.base].concat(p.sub.units.map((u) => u.n)).reverse().join(' / ') + ')'); return; } addProduct(d.k); },
+  mixsavecol: (d, el) => {
+    const M = S.mix, code = String(M.code || '').trim();
+    if (!code) { toast('ใส่รหัสสีก่อน', true); return; }
+    el.disabled = true;
+    call('saveShopColor', { brand: String(M.name || '').trim(), code: code, staff: staff() }).then((c) => {
+      if (D.colors) D.colors.unshift(cleanColor(c));
+      LS.set('colorsSnap', null);
+      toast('บันทึกสี ' + (c.name ? c.name.trim() + ' ' : '') + c.code + ' แล้ว · ครั้งหน้าค้นหาเจอ'); el.disabled = false;
+    }).catch((e) => { el.disabled = false; toast(e.message, true); });
+  },
   mixpick: (d) => { S.mix.pick = MIXRES[Number(d.n)]; drawGrid(); },
   mixunpick: () => { S.mix.pick = null; drawGrid(); },
   mixmanual: () => { S.mix.manual = !S.mix.manual; S.mix.pick = null; drawGrid(); },
