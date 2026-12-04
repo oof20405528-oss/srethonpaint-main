@@ -19,7 +19,17 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
-<style id="pagestyle">@page{margin:0}</style>
+<style id="pagestyle">@page{margin:0}
+.shrbar{display:flex;gap:6px;flex-wrap:wrap}
+.shr{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#d6d8dd);background:#fff;color:var(--ink,#15171c);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .05s}
+.shr:active{transform:scale(.97)}
+.shr:disabled{opacity:.45;cursor:not-allowed}
+.shr-copy{background:#15171c;border-color:#15171c;color:#fff}.shr-copy:hover:not(:disabled){background:#2c2f36}
+.shr-line{color:#047a3a;border-color:#9fd9b6;background:#effaf3}.shr-line:hover:not(:disabled){background:#dff4e7}
+.shr-fb{color:#1458c6;border-color:#a9c6f2;background:#eff5fe}.shr-fb:hover:not(:disabled){background:#dfeafc}
+.shr-gmail{color:#b3261e;border-color:#efb1ac;background:#fdf1f0}.shr-gmail:hover:not(:disabled){background:#fbe1df}
+@media (max-width:760px){.shrbar{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.shr{justify-content:center;padding:0 4px;font-size:12px;gap:3px;height:38px}.shr svg{width:15px;height:15px;flex:0 0 15px}}
+</style>
 <style>
 :root{--ink:#15171c;--mute:#5d636e;--line:#e2e4e8;--soft:#f3f4f6;--acc:#c2361a;--accs:#fff1ec;--ok:#1d6b3f;--oks:#e9f6ee;--warn:#8a4600;--warns:#fff4e5;--bad:#b3261e;--bads:#fbe9e7}
 *{box-sizing:border-box;min-width:0}
@@ -3766,7 +3776,7 @@ function advHtml() {
     (a.hasKey ? '<label class="lab">อยากให้ช่วยดูเรื่องอะไรเพิ่ม (ไม่บังคับ)<input class="inp" data-i="advgoal" value="' + esc(S.bo.advGoal || '') + '" placeholder="เช่น งบสั่งของรอบนี้ไม่เกิน 30,000 / ซัพพลายเออร์ส่งของ 7 วัน"></label><button class="btn" data-a="advai"' + (S.bo.advAiBusy ? ' disabled' : '') + '>' + (S.bo.advAiBusy ? 'AI กำลังวิเคราะห์… (10–40 วินาที · ไปทำหน้าอื่นได้ เสร็จแล้วจะแจ้ง)' : 'ให้ AI วิเคราะห์การสั่งซื้อและสต็อก') + '</button>' :
       '<div class="mute">ใส่ Gemini API key ที่ หลังบ้าน → ตั้งค่า → AI (วิธีขอคีย์ฟรีดูได้ที่หน้าโปรโมชั่น) ตัวเลขด้านล่างใช้ได้เลยโดยไม่ต้องมี AI</div>') +
     (S.bo.advAi ? '<div class="aiout"><div class="mute" style="font-size:12px">ตอบโดย ' + esc(S.bo.advAi.model) + ' · ตรวจตัวเลขก่อนสั่งจริงเสมอ</div>' + mdLite(S.bo.advAi.text) + '</div>' : '') + '</section>' +
-    '<section class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0;flex:1">ควรสั่งซื้อ</h3><button class="btn2 sm" style="flex:0;white-space:nowrap" data-a="advcopy"' + (a.order.length ? '' : ' disabled') + '>คัดลอกเป็นใบสั่งซื้อ</button></div>' +
+    '<section class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0;flex:1">ควรสั่งซื้อ</h3>' + shareBar(a.order.length > 0) + '</div>' +
     '<div class="mute" style="font-size:13px;margin-bottom:6px">คิดจากยอดขาย ' + a.days + ' วันล่าสุด ให้มีของพอขาย ' + a.cover + ' วัน (และไม่ต่ำกว่าจุดสั่งซื้อ) แก้จำนวนที่จะสั่งได้</div>' +
     tbl(['สินค้า', 'คงเหลือ', 'ขาย/วัน', 'พอขายอีก (วัน)', 'แนวโน้ม', 'สั่ง', 'ทุนรวม'], a.order.map((r) => '<tr><td>' + esc(r.name) + ' <span class="mute">(' + esc(r.unit || '') + ')</span><div class="mute" style="font-size:12px">' + esc(r.cat) + '</div></td><td class="mono r">' + (r.stock == null ? '-' : fq(r.stock)) + '</td><td class="mono r">' + fq(r.perDay) + '</td><td class="r">' + dl(r) + '</td><td class="r">' + tr(r.trend) + '</td>' +
       '<td class="r"><input class="inp mono" style="width:80px;text-align:right" data-i="advq" data-n="' + esc(r.key) + '" value="' + esc(advQty(r)) + '" inputmode="decimal" aria-label="จำนวนที่จะสั่ง ' + esc(r.name) + '"></td><td class="mono r" id="advc_' + esc(r.key.replace(/[^\w-]/g, '_')) + '">' + (r.cost ? fm(advQty(r) * r.cost) : '-') + '</td></tr>'), 'ยังไม่มีสินค้าที่ต้องสั่ง (หรือยังไม่มียอดขาย)') + '</section>' +
@@ -3778,6 +3788,21 @@ function advHtml() {
       '<div class="mute">ยังไม่ได้ตั้งอายุสินค้า ไปที่ <button class="linkbtn" data-a="bopage" data-n="หมวดสินค้า">หมวดสินค้า</button> แล้วใส่ช่อง "อายุสินค้า (วัน)" ของหมวดที่มีวันหมดอายุ เช่น แลคเกอร์ 365 วัน ระบบจะนับจากวันที่รับสินค้าเข้า</div>') + '</section>' +
     '<div class="two"><section class="card main"><h3 style="margin:0 0 6px">ขายดี ' + a.days + ' วัน</h3>' + tbl(['สินค้า', 'ขายได้', 'ยอดเงิน', 'แนวโน้ม', 'คงเหลือ'], a.best.map((r) => '<tr><td>' + esc(r.name) + '</td><td class="mono r">' + fq(r.sold) + ' ' + esc(r.unit || '') + '</td><td class="mono r">' + fm(r.amt) + '</td><td class="r">' + tr(r.trend) + '</td><td class="mono r">' + (r.stock == null ? '-' : fq(r.stock)) + '</td></tr>'), 'ยังไม่มียอดขาย') + '</section>' +
     '<section class="card side"><h3 style="margin:0 0 6px">มีของแต่ไม่ขายเลย</h3>' + (a.dead.length ? a.dead.map((r) => '<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #eceef1;font-size:14px"><span>' + esc(r.name) + ' <span class="mute">× ' + fq(r.stock) + '</span></span><b class="mono">' + fm(r.value) + '</b></div>').join('') : '<div class="mute">ไม่มี</div>') + '</section></div>';
+}
+/* --- ปุ่มส่งใบสั่งซื้อ: คัดลอก / LINE / Facebook / Gmail --- */
+const SHR_ICO = {
+  copy: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>',
+  line: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5 1.1-.5 6-3.5 8.2-6C21.4 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"></path></svg>',
+  fb: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2C6.4 2 2 6.1 2 11.6c0 2.9 1.2 5.4 3.1 7.1v3.3l3.1-1.7c1.2.3 2.4.5 3.8.5 5.6 0 10-4.1 10-9.6S17.6 2 12 2zm1 12.9l-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"></path></svg>',
+  gmail: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg>'
+};
+function shareBar(on) {
+  const b = (k, lab, title) => '<button class="shr shr-' + k + '" data-a="advshare" data-n="' + k + '" title="' + title + '"' + (on ? '' : ' disabled') + '>' + SHR_ICO[k] + '<span>' + lab + '</span></button>';
+  return '<div class="shrbar">' + b('copy', 'คัดลอก', 'คัดลอกใบสั่งซื้อ') + b('line', 'LINE', 'ส่งใบสั่งซื้อทาง LINE') + b('fb', 'Facebook', 'ส่งทาง Messenger') + b('gmail', 'Gmail', 'ส่งทางอีเมล') + '</div>';
+}
+function copyText(t) {
+  const fb = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok ? Promise.resolve() : Promise.reject(new Error('copy')); };
+  return navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(t).catch(fb) : fb();
 }
 function advOrderText() {
   const a = S.bo.adv, st = D.settings;
@@ -5711,6 +5736,17 @@ const ACT = {
       S.bo.advAiBusy = false; S.bo.advAi = r; LS.set('advAI', r);
       if (onStockPage() && S.bo.rc) drawBoStock(); else donePill('✅ AI วิเคราะห์การสั่งซื้อเสร็จแล้ว · กดเพื่อดู', 'สต็อก / รับสินค้าเข้า', 'ช่วยสั่งซื้อ / หมดอายุ');
     }).catch((e) => { S.bo.advAiBusy = false; scanRedraw(); boFail(e); });
+  },
+  advshare: (d) => {
+    const t = advOrderText(), sub = 'ใบสั่งซื้อ ' + (D.settings['ชื่อร้าน'] || '') + ' ' + D.today;
+    const open = (u) => { const w = window.open(u, '_blank', 'noopener'); if (!w) location.href = u; };
+    if (d.n === 'copy') return copyText(t).then(() => toast('คัดลอกใบสั่งซื้อแล้ว')).catch(() => toast('คัดลอกไม่ได้ ลองใหม่อีกครั้ง', true));
+    if (d.n === 'line') return open('https://line.me/R/share?text=' + encodeURIComponent(t));
+    if (d.n === 'gmail') return isMob() ? (location.href = 'mailto:?subject=' + encodeURIComponent(sub) + '&body=' + encodeURIComponent(t)) : open('https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(sub) + '&body=' + encodeURIComponent(t));
+    if (d.n === 'fb') {
+      if (isMob() && navigator.share) return navigator.share({ title: sub, text: t }).catch(() => {});
+      return copyText(t).then(() => { toast('คัดลอกใบสั่งซื้อแล้ว · เปิด Messenger แล้วกด Ctrl+V วางในแชท'); open('https://www.messenger.com/'); }).catch(() => open('https://www.messenger.com/'));
+    }
   },
   advcopy: () => { const t = advOrderText(); openModal('<h2>ใบสั่งซื้อ</h2><div class="mute">คัดลอกไปส่งให้ร้านค้าส่งทาง LINE ได้เลย</div><textarea class="inp" id="advtxt" style="height:260px;font-family:inherit" readonly>' + esc(t) + '</textarea><div style="display:flex;gap:8px"><button class="btn2" style="flex:1" data-a="close">ปิด</button><button class="btn" style="flex:1" data-a="advcopy2">คัดลอก</button></div>'); },
   advcopy2: () => { const el = $('#advtxt'); el.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} if (navigator.clipboard) navigator.clipboard.writeText(el.value).then(() => toast('คัดลอกแล้ว')).catch(() => toast(ok ? 'คัดลอกแล้ว' : 'เลือกข้อความไว้แล้ว กด Ctrl+C', !ok)); else toast(ok ? 'คัดลอกแล้ว' : 'เลือกข้อความไว้แล้ว กด Ctrl+C', !ok); },
