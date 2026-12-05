@@ -4,17 +4,17 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ศรีทน สาขาหลัก</title>
+<title>ศรีทนเพ้นท์</title>
 <meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ศรีทน หลัก">
+<meta name="apple-mobile-web-app-title" content="ศรีทนเพ้นท์">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script>
   // ลิงก์ /exec ของระบบร้าน (Apps Script → Deploy → Manage deployments) หน้าเว็บนี้ส่งคำสั่งไปที่ลิงก์นี้
-  window.SRT_API = 'https://script.google.com/macros/s/AKfycbym2ZxWqNFV5HkAHv5FLie9pgAPE87bZetX0ye5_5Gfp7QWHyx-7XZ886DGFWFz6bj8/exec';
+  window.SRT_API = 'https://script.google.com/macros/s/AKfycbwEF-U16lxUh_SrHHWznT_JJmJqcS6rVWNG_Kt0gRXuG8oSCkwgO8ecpkJss8rt0PLFkg/exec';
   (function () { try { var v = new URLSearchParams(location.search).get('view'); if (v === 'bo' || v === 'mix') window.SRT_VIEW = v; } catch (e) {} })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1098,8 +1098,8 @@ function loadInit(quiet, force) {
 function loadColors() {
   if (D.colors) return Promise.resolve();
   const force = !!D.colorsForce; D.colorsForce = false;
-  const use = (r) => { D.colors = (r.colors || []).filter((c) => c.shop || !/[\u0E00-\u0E7F]/.test(String(c.name || '') + String(c.code || ''))).map(cleanColor); D.colorsErr = r.error || ''; };
-  const st0 = D.settings || {}, snap = LS.get('colorsSnap', null), link = [st0['ลิงก์ไฟล์ colour'] || '', st0['ไฟล์ colour อ่านตั้งแต่แถว'], st0['ไฟล์ colour อ่านถึงแถว'], 'v2'].join('|');
+  const use = (r) => { D.colors = (r.colors || []).map(cleanColor); /* ทุกแถวในช่วงที่ตั้ง ไม่กรองชื่อภาษาไทย */ D.colorsErr = r.error || ''; };
+  const st0 = D.settings || {}, snap = LS.get('colorsSnap', null), link = [st0['ลิงก์ไฟล์ colour'] || '', st0['ไฟล์ colour อ่านตั้งแต่แถว'], st0['ไฟล์ colour อ่านถึงแถว'], 'v3'].join('|');
   if (!force && snap && snap.link === link && Date.now() - snap.at < 12 * 3600e3 && (snap.r.colors || []).length) { use(snap.r); return Promise.resolve(); }
   return call('getColors', force).then((r) => { use(r); if (!r.error) LS.set('colorsSnap', { at: Date.now(), link: link, r: r }); }).catch((e) => { if (snap && snap.r) { use(snap.r); return; } D.colors = []; D.colorsErr = e.message; });
 }
@@ -1794,7 +1794,7 @@ function drawMix() {
   if (PN.length === 1 && PN[0] === 'own') { drawOwnMix(catOwn(S.cat)); return; }
   if (cfg) { drawMixCfg(cfg); return; }
   if (!M.priceEdited && !mixProds().length) M.price = String(mixDefaultPrice());
-  const brands = ['ทั้งหมด'].concat(Array.from(new Set(D.colors.map((c) => c.brand))).sort((a, b) => (a === 'สีร้าน') - (b === 'สีร้าน') || a.localeCompare(b)));
+  const brands = ['ทั้งหมด'].concat(Array.from(new Set(D.colors.map((c) => c.brand))).sort((a, b) => (a === 'ไม่ระบุยี่ห้อ') - (b === 'ไม่ระบุยี่ห้อ') || a.localeCompare(b)));
   const c = cust();
   const sel = M.pick ? '<div class="picked"><div style="flex:1"><b class="mono" style="font-size:18px">' + esc(M.pick.code || '-') + '</b><div>' + esc(M.pick.name) + '</div></div><button class="btn2" data-a="mixunpick">เปลี่ยนสี</button></div>' :
     M.manual ? '<div class="g2"><label class="lab">ยี่ห้อรถ<input class="inp" data-i="mixname" value="' + esc(M.name) + '" placeholder="เช่น TOYOTA" autofocus></label><label class="lab">รหัสสี<input class="inp mono" data-i="mixcode" value="' + esc(M.code) + '" placeholder="เช่น 040"></label></div><button class="linkbtn" data-a="mixsavecol">💾 บันทึกสีนี้ไว้ ครั้งหน้าค้นหาเจอ</button><button class="linkbtn" data-a="mixmanual">กลับไปเลือกจากรายการ</button>' :
@@ -1816,7 +1816,7 @@ function drawMixRes() {
   if (q) { const qn = q.replace(/[\s\-_.]+/g, ''); list = list.filter((c) => { const t = (c.code + ' ' + c.name + ' ' + c.brand + ' ' + (c.orig || '')).toLowerCase(); return t.includes(q) || (qn && t.replace(/[\s\-_.]+/g, '').includes(qn)); }); }
   MIXRES = list.slice(0, 15);
   if (!q && M.brand === 'ทั้งหมด') { box.innerHTML = '<div class="mute">มีสีในไฟล์ colour ' + D.colors.length + ' รายการ · พิมพ์รหัสสี ชื่อสี หรือยี่ห้อรถ เพื่อค้นหา</div>'; return; }
-  box.innerHTML = MIXRES.length ? '<div class="mixres">' + MIXRES.map((c, i) => '<button data-a="mixpick" data-n="' + i + '"><b>' + esc(c.brand === 'สีร้าน' ? 'สีร้าน' : c.brand) + '</b><b class="mono">' + esc(c.code || '-') + '</b>' + (c.name ? '<span class="mute">' + esc(c.name) + '</span>' : '') + (c.shop ? '<span class="pill" style="font-size:11px;margin-left:6px">ร้านเพิ่ม</span>' : '') + '</button>').join('') + '</div>' + (list.length > 15 ? '<div class="mute">พบ ' + list.length + ' รายการ พิมพ์เพิ่มเพื่อให้แคบลง</div>' : '') : '<div class="mute">ไม่พบสี ลองพิมพ์คำอื่น หรือใส่รหัสเอง</div>';
+  box.innerHTML = MIXRES.length ? '<div class="mixres">' + MIXRES.map((c, i) => '<button data-a="mixpick" data-n="' + i + '">' + (c.brand === 'ไม่ระบุยี่ห้อ' ? '' : '<b>' + esc(c.brand) + '</b>') + '<b class="mono">' + esc(c.code || '-') + '</b>' + (c.name ? '<span class="mute">' + esc(c.name) + '</span>' : '') + (c.shop ? '<span class="pill" style="font-size:11px;margin-left:6px">ร้านเพิ่ม</span>' : '') + '</button>').join('') + '</div>' + (list.length > 15 ? '<div class="mute">พบ ' + list.length + ' รายการ พิมพ์เพิ่มเพื่อให้แคบลง</div>' : '') : '<div class="mute">ไม่พบสี ลองพิมพ์คำอื่น หรือใส่รหัสเอง</div>';
 }
 /* สีผสมแบบเลือกทีละขั้น (หมวดย่อยแบบสีผสม): ยี่ห้อสี → ยี่ห้อรถ/รหัสสี → ประเภทสี → ขนาด → ราคา */
 /** หมวดที่มีทั้งสีผสมและสีขึ้นเบอร์: S.mixOpen[หมวด] = 'mix' | 'num' | '' (ย่อทั้งคู่) */
@@ -1858,10 +1858,10 @@ function cleanColor(c) {
   const orig = String(c.name || '').trim(), raw = String(c.code || '').trim();
   const code = raw.replace(/^STP[\s\-_]*/i, '').trim();
   const w = orig.split(/[\s\-_]+/)[0] || '';
-  const brand = /^[A-Za-z][A-Za-z0-9]*$/.test(w) ? w.toUpperCase() : 'สีร้าน';
+  const brand = /^[A-Za-z][A-Za-z0-9]*$/.test(w) ? w.toUpperCase() : 'ไม่ระบุยี่ห้อ';
   const norm = (x) => x.toLowerCase().replace(/[\s\-_.]+/g, '');
   let rest = orig;
-  if (brand !== 'สีร้าน') rest = rest.slice(w.length).replace(/^[\s\-_]+/, '');
+  if (brand !== 'ไม่ระบุยี่ห้อ') rest = rest.slice(w.length).replace(/^[\s\-_]+/, '');
   const nc = norm(code);
   if (nc && norm(rest).indexOf(nc) === 0) { let i = 0, k = 0; while (i < rest.length && k < nc.length) { if (norm(rest[i]) === nc[k]) k++; i++; } rest = rest.slice(i).replace(/^[\s\-_]+/, ''); }
   else rest = rest.split(/\s+/).filter((t) => t && (!nc || norm(t) !== nc)).join(' ');
@@ -1869,7 +1869,7 @@ function cleanColor(c) {
 }
 function mixColorHtml() {
   const M = S.mix;
-  if (M.pick) return '<div class="picked"><div style="flex:1"><b class="mono" style="font-size:18px">' + esc(M.pick.code || '-') + '</b><div>' + esc(M.pick.name) + (M.pick.brand && M.pick.brand !== 'สีร้าน' ? ' · ' + esc(M.pick.brand) : '') + '</div></div><button class="btn2" data-a="mixunpick">เปลี่ยนสี</button></div>';
+  if (M.pick) return '<div class="picked"><div style="flex:1"><b class="mono" style="font-size:18px">' + esc(M.pick.code || '-') + '</b><div>' + esc(M.pick.name) + (M.pick.brand && M.pick.brand !== 'ไม่ระบุยี่ห้อ' ? ' · ' + esc(M.pick.brand) : '') + '</div></div><button class="btn2" data-a="mixunpick">เปลี่ยนสี</button></div>';
   // ไม่แสดงปุ่มยี่ห้อรถ (เยอะเกิน) ใช้ช่องค้นหาอย่างเดียว
   M.brand = 'ทั้งหมด';
   const carChips = '';
@@ -1970,7 +1970,7 @@ function mixAddCfg(cfg) {
   const M = S.mix, b = cfg.brands[M.pb];
   const code = M.pick ? M.pick.code : M.code.trim();
   const name = M.pick ? M.pick.name : M.name.trim();
-  const car = M.pick ? (M.pick.brand !== 'สีร้าน' ? M.pick.brand : '') : (M.brand !== 'ทั้งหมด' ? M.brand : '');
+  const car = M.pick ? (M.pick.brand !== 'ไม่ระบุยี่ห้อ' ? M.pick.brand : '') : (M.brand !== 'ทั้งหมด' ? M.brand : '');
   if (!b) { toast('เลือกยี่ห้อสีก่อน', true); return; }
   if (M.ty == null) { toast(cfg.star ? 'เลือกดาวก่อน' : 'เลือกประเภทสีก่อน', true); return; }
   if (M.sz == null) { toast('เลือกขนาดก่อน', true); return; }
@@ -3349,11 +3349,14 @@ function bgShow() {
 }
 function saveProduct(btn) {
   // บันทึกเลย: ไม่รอเซิร์ฟเวอร์ ปิดฟอร์มทันที สถานะขึ้นที่มุมจอ
-  const f = S.bo.pf, pl = payloadOf(f), name = f.name || 'สินค้า';
-  delete (S.bo.drafts || {})[f.orig || '__new'];
+  const f = S.bo.pf, pl = payloadOf(f), name = f.name || 'สินค้า', sk = f.orig || '__new';
+  delete (S.bo.drafts || {})[sk];
+  // ระหว่างบันทึกเบื้องหลัง (2–5 วินาที) ถ้าเปิดสินค้าตัวนี้อีก ให้เห็นค่าที่เพิ่งแก้ ไม่ใช่ค่าเก่าในรายการ
+  if (f.orig) (S.bo.saving = S.bo.saving || {})[sk] = f;
   if (!isMob()) { S.bo.pf = null; S.bo.pmodal = false; closeModal(); }
   bgRun(name, () => call('boSaveProduct', S.pin, pl.prod, pl.origKey)
-    .then((r) => { toast('บันทึก ' + name + ' แล้ว'); S.bo.pk = r.key; S.bo.pf = null; boProducts(); loadInit(true); }), btn);
+    .then((r) => { if (S.bo.saving && S.bo.saving[sk] === f) delete S.bo.saving[sk]; toast('บันทึก ' + name + ' แล้ว'); S.bo.pk = r.key; if (S.bo.pf === f) S.bo.pf = null; boProducts(); loadInit(true); })
+    .catch((e) => { if (S.bo.saving && S.bo.saving[sk] === f) { delete S.bo.saving[sk]; (S.bo.drafts = S.bo.drafts || {})[sk] = f; } throw e; }), btn);
 }
 
 
@@ -5611,7 +5614,7 @@ const ACT = {
   padadd: (d) => { const P = S.pad; if (!P) return; P.add[d.k] = !P.add[d.k]; const v = $('#pad_val'); if (v) P.val = v.value; drawPad(); },
   padok: () => padOk(),
   pnew: () => { syncDraft(); S.bo.pk = ''; S.bo.pf = (S.bo.drafts || {}).__new || prodForm(null); drawBoProducts(); if (!isMob()) { pfOpen(); return; } if (isMob()) { document.body.classList.add('pedit'); const x = $('.pform'); if (x) x.scrollTop = 0; } },
-  psel: (d) => { syncDraft(); S.bo.pk = d.n; S.bo.pf = (S.bo.drafts || {})[d.n] || prodForm(S.bo.prods.find((p) => p.key === d.n)); drawBoProducts(); if (!isMob()) { pfOpen(); return; } if (isMob()) { document.body.classList.add('pedit'); const x = $('.pform'); if (x) x.scrollTop = 0; } },
+  psel: (d) => { syncDraft(); S.bo.pk = d.n; const sv = (S.bo.saving || {})[d.n]; S.bo.pf = (S.bo.drafts || {})[d.n] || (sv ? JSON.parse(JSON.stringify(sv)) : null) || prodForm(S.bo.prods.find((p) => p.key === d.n)); if (sv) toast('กำลังบันทึกการแก้ไขล่าสุดของสินค้านี้อยู่ · แสดงค่าที่เพิ่งแก้'); drawBoProducts(); if (!isMob()) { pfOpen(); return; } if (isMob()) { document.body.classList.add('pedit'); const x = $('.pform'); if (x) x.scrollTop = 0; } },
   pfclose: () => { if (!isMob()) { closeModal(); return; } syncDraft(); document.body.classList.remove('pedit'); },
   preset: () => { const f = S.bo.pf; if (!f) return; delete (S.bo.drafts || {})[f.orig || '__new']; S.bo.pf = prodForm(f.orig ? S.bo.prods.find((p) => p.key === f.orig) : null); toast('รีเซ็ตการแก้ไข ' + (f.name || 'สินค้าใหม่') + ' แล้ว'); drawBoProducts(); },
   psaveall: (d, el) => saveAllProducts(el),
