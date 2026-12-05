@@ -907,7 +907,22 @@ const fm = (n) => '฿' + Number(n || 0).toLocaleString('th-TH', { maximumFracti
 const f2 = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fq = (n) => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 const bool = (v) => v === true || String(v).toUpperCase() === 'TRUE';
-const LS = { get(k, d) { try { const v = localStorage.getItem('pos.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('pos.' + k, JSON.stringify(v)); } catch (e) {} } };
+/* ที่เก็บในเครื่องแยกตามสาขา: หน้าบน GitHub ทุกสาขาอยู่โดเมนเดียวกัน (…github.io) ถ้าไม่แยก บิลค้างส่ง/บิลพัก/เลขบิล/ข้อมูลแคช จะปนกันข้ามสาขา */
+const LSP = (() => {
+  const api = (typeof window !== 'undefined' && window.SRT_API) || '';
+  if (!api) return 'pos.';
+  let h = 0; for (let i = 0; i < api.length; i++) h = (h * 31 + api.charCodeAt(i)) | 0;
+  const p = 'pos.' + (h >>> 0).toString(36) + '.';
+  try {
+    // ย้ายข้อมูลรุ่นเก่า (ยังไม่แยกสาขา) มาให้สาขาที่ใช้มาก่อนเท่านั้น
+    if (window.SRT_LEGACY_LS && !localStorage.getItem(p + '__mig')) {
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^pos\.[A-Za-z]+$/.test(k) && localStorage.getItem(p + k.slice(4)) == null) localStorage.setItem(p + k.slice(4), localStorage.getItem(k)); }
+      localStorage.setItem(p + '__mig', '1');
+    }
+  } catch (e) {}
+  return p;
+})();
+const LS = { get(k, d) { try { const v = localStorage.getItem(LSP + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(LSP + k, JSON.stringify(v)); } catch (e) {} } };
 const GC = { 'สี': '#c2361a', 'แม่สี': '#7a3db8', 'น้ำยา': '#1f5fd1', 'กระดาษ/กาว': '#a66a00', 'อุปกรณ์': '#5d636e', '': '#15171c' };
 const MIXTYPES = ['สีพื้น', 'เมทัลลิก', 'มุก', 'มุก 3 ชั้น'];
 
@@ -916,15 +931,15 @@ const MIXTYPES = ['สีพื้น', 'เมทัลลิก', 'มุก',
 const WRITES = {}; ['returnBill', 'boAddOpening', 'boAdjustPoints', 'boArchive', 'boBulkForm', 'boBulkOpt', 'boCount', 'boDeleteCats', 'boDeleteProducts', 'boImportCustomers', 'boImportLoyverse', 'boImportPack', 'saveShopColor', 'notifySetup', 'notifyTest', 'notifyCapture', 'notifyForget', 'boImportStock', 'boReceive', 'boReceivePayment', 'boSaveAddons', 'boSaveCats', 'boSaveCustomer', 'boSaveProduct', 'boSaveProducts', 'boSaveSettings', 'boSaveStaff', 'boSaveTiers', 'boSetActive', 'boSetMain', 'boSetUnit', 'boSortProducts', 'boStockOffAll', 'boStockTrack', 'boWipeBills', 'boWithdrawDelete', 'closeDay', 'custPay', 'custSave', 'drawerCash', 'saveSale', 'shiftCash', 'shiftClose', 'shiftOpen', 'voidBill', 'withdraw', 'withdrawDelete', 'boUploadImage', 'boTaxSave', 'boTaxVoid'].forEach((k) => { WRITES[k] = 1; });
 const READS = { boStaff: 1, boPromoData: 1, boDrawer: 1, boDebts: 1, boProducts: 1, boCats: 1, boAddons: 1, boSettings: 1, boCustomers: 1, boPoints: 1, boReceiveLog: 1 };
 const CACHE = {};
-let BC = null; try { BC = new BroadcastChannel('pos-data'); BC.onmessage = () => checkVer(true); } catch (e) { BC = null; }
+let BC = null; try { BC = new BroadcastChannel(LSP + 'data'); BC.onmessage = () => checkVer(true); } catch (e) { BC = null; }
 /** อุ่นหลังบ้านล่วงหน้า: ver = เวอร์ชันที่อุ่นแล้ว · lastWrite = เวลาที่บันทึกข้อมูลล่าสุด (ไว้รอให้ว่างก่อน) */
 const WARM = { ver: '', busy: false, lastWrite: Date.now() };
 /** บันทึกเวลาที่แต่ละคำสั่งใช้ (ดูได้ที่ หลังบ้าน → ตั้งค่า → ความเร็วระบบ) */
-const PERF = (() => { try { return JSON.parse(localStorage.getItem('pos.perf') || '[]'); } catch (e) { return []; } })();
+const PERF = (() => { try { return JSON.parse(localStorage.getItem(LSP + 'perf') || '[]'); } catch (e) { return []; } })();
 function perfLog(fn, ms, extra) {
   PERF.push(Object.assign({ fn: fn, ms: Math.round(ms), at: Date.now() }, extra || {}));
   if (PERF.length > 300) PERF.splice(0, PERF.length - 300);
-  clearTimeout(perfLog.t); perfLog.t = setTimeout(() => { try { localStorage.setItem('pos.perf', JSON.stringify(PERF)); } catch (e) {} }, 800);
+  clearTimeout(perfLog.t); perfLog.t = setTimeout(() => { try { localStorage.setItem(LSP + 'perf', JSON.stringify(PERF)); } catch (e) {} }, 800);
 }
 function call(fn) {
   const args = Array.prototype.slice.call(arguments, 1);
@@ -1039,10 +1054,10 @@ let MIXRES = [];
 
 /* ---------- โหลดข้อมูล ---------- */
 /** เปิดหน้าแล้วใช้ข้อมูลชุดล่าสุดที่เก็บไว้ในเครื่องก่อน แล้วค่อยโหลดของใหม่ตามมา */
-function saveSnap(d) { try { localStorage.setItem('pos.initSnap', JSON.stringify(d)); } catch (e) { try { localStorage.removeItem('pos.initSnap'); } catch (x) {} } }
+function saveSnap(d) { try { localStorage.setItem(LSP + 'initSnap', JSON.stringify(d)); } catch (e) { try { localStorage.removeItem(LSP + 'initSnap'); } catch (x) {} } }
 function bootFast() {
   let snap = null;
-  try { snap = JSON.parse(localStorage.getItem('pos.initSnap') || 'null'); } catch (e) { snap = null; }
+  try { snap = JSON.parse(localStorage.getItem(LSP + 'initSnap') || 'null'); } catch (e) { snap = null; }
   if (!snap || !snap.products || START_VIEW === 'bo') { loadInit(false); return; }
   applyInit(snap);
   D.stale = true;
@@ -3945,7 +3960,7 @@ function donePill(text, page, tab) {
 const onStockPage = () => S.view === 'bo' && S.bo.page === 'สต็อก / รับสินค้าเข้า' && !!$('#bomain');
 function scanRedraw() { if (onStockPage() && S.bo.rc) drawBoStock(); }
 /** เก็บผลสแกนไว้ในเครื่อง เผื่อรีเฟรชหรือปิดหน้าต่างตรวจรายการ */
-function scanKeep(r) { S.bo.scan = r; if (r) LS.set('scanRes', r); else { try { localStorage.removeItem('pos.scanRes'); } catch (e) {} } drawScanPill(false); }
+function scanKeep(r) { S.bo.scan = r; if (r) LS.set('scanRes', r); else { try { localStorage.removeItem(LSP + 'scanRes'); } catch (e) {} } drawScanPill(false); }
 function scanGet() { if (!S.bo.scan) S.bo.scan = LS.get('scanRes', null); return S.bo.scan; }
 function drawScanPill(show) {
   let el = $('#scanpill');
@@ -5252,7 +5267,7 @@ const ACT = {
   ntforget: (d) => { call('notifyForget', S.pin, d.n).then((r) => { const e = S.bo.nt.edit; e.lineTo = 'all'; S.bo.nt = Object.assign(r, { edit: e }); drawSettings(); }).catch(boFail); },
   warmon: () => { const W = S.bo.warm; W.edit.on = !W.edit.on; drawSettings(); },
   warmsave: (d, el) => { el.disabled = true; call('warmSetup', S.pin, S.bo.warm.edit).then((r) => { S.bo.warm = r; toast(r.cfg.on ? 'เปิดอุ่นข้อมูลล่วงหน้าแล้ว ทุก ' + (r.cfg.every === 60 ? '1 ชั่วโมง' : r.cfg.every + ' นาที') : 'ปิดอุ่นข้อมูลล่วงหน้าแล้ว'); drawSettings(); }).catch((e) => { el.disabled = false; boFail(e); }); },
-  perfclr: () => { PERF.length = 0; try { localStorage.removeItem('pos.perf'); } catch (e) {} drawSettings(); toast('ล้างสถิติแล้ว'); },
+  perfclr: () => { PERF.length = 0; try { localStorage.removeItem(LSP + 'perf'); } catch (e) {} drawSettings(); toast('ล้างสถิติแล้ว'); },
   perfcopy: () => { const t = JSON.stringify(PERF.slice(-150)); const done = () => toast('คัดลอกแล้ว วางในแชทได้เลย'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(done).catch(() => { prompt('คัดลอกข้อความนี้', t); }); else prompt('คัดลอกข้อความนี้', t); },
   refresh: () => { D.colors = null; D.colorsForce = true; toast('กำลังโหลดข้อมูลใหม่…'); loadInit(false, true).then((ok) => { if (ok) toast('โหลดข้อมูลใหม่แล้ว'); }); },
   close: () => closeModal(),
@@ -5799,7 +5814,7 @@ const ACT = {
     rc.learn = (rc.learn || []).concat(r.items.filter((it) => it.pick).map((it) => ({ name: it.name, code: it.code, key: it.pick, u: it.uname || '' })));
     scanKeep(null); closeModal(); drawBoStock(); toast('เพิ่ม ' + n + ' รายการแล้ว ตรวจอีกครั้งแล้วกด บันทึกรับเข้า');
   },
-  advopt: (d) => { S.bo.advOpt[d.n] = Number(d.k); S.bo.adv = null; S.bo.advAi = null; try { localStorage.removeItem('pos.advAI'); } catch (e) {} drawBoStock(); },
+  advopt: (d) => { S.bo.advOpt[d.n] = Number(d.k); S.bo.adv = null; S.bo.advAi = null; try { localStorage.removeItem(LSP + 'advAI'); } catch (e) {} drawBoStock(); },
   advai: () => {
     S.bo.advAiBusy = true; drawBoStock();
     call('boStockAI', S.pin, S.bo.advOpt, S.bo.advGoal || '').then((r) => {
@@ -5891,7 +5906,7 @@ const ACT = {
     if (el) { el.disabled = true; el.textContent = 'กำลังลบ…'; }
     call('boWipeBills', S.pin, { backup: W.backup, points: W.points, shifts: W.shifts }, txt).then((r) => {
       closeModal(); S.bo.wipe = null; if (S.bo.arc) S.bo.arc.st = null;
-      try { localStorage.removeItem('pos.pendSales'); localStorage.removeItem('pos.initSnap'); } catch (e) {}
+      try { localStorage.removeItem(LSP + 'pendSales'); localStorage.removeItem(LSP + 'initSnap'); } catch (e) {}
       toast('ลบแล้ว ' + r.bills + ' บิล · ' + r.lines + ' รายการขาย' + (r.url ? ' (สำรองไว้ในไฟล์คลังบิลเก่า)' : ''));
       drawSettings();
     }).catch((e) => { if (el) { el.disabled = false; el.textContent = 'ลบบิลทั้งหมดเดี๋ยวนี้'; } fail(e); });
