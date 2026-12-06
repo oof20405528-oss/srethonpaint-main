@@ -18,7 +18,7 @@
   (function () { try { var v = new URLSearchParams(location.search).get('view'); if (v === 'bo' || v === 'mix') window.SRT_VIEW = v; } catch (e) {} })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Sarabun:wght@400;600;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
 <style id="pagestyle">@page{margin:0}
 .shrbar{display:flex;gap:6px;flex-wrap:wrap}
 .shr{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#d6d8dd);background:#fff;color:var(--ink,#15171c);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,transform .05s}
@@ -599,12 +599,16 @@ main{padding:16px 20px 32px;width:100%}
   #print{display:block}
   html,body{background:#fff;margin:0!important;padding:0!important;height:auto!important;min-height:0!important}
 }
-.rc{font-family:Sarabun,sans-serif;color:#000;font-size:12.5px;line-height:1.4;padding:2mm 0}
+.rc{font-family:'Noto Sans Thai',Sarabun,sans-serif;color:#000;font-size:12.5px;line-height:1.55;padding:3mm 0}
 .rc .c{text-align:center}
-.rc .row{display:flex;justify-content:space-between;gap:6px}
-.rc hr{border:0;border-top:1px dashed #000;margin:5px 0}
-.rc .h{font-size:16px;font-weight:700}
-.rc .net{font-size:18px;font-weight:700}
+.rc .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rc hr{border:0;border-top:1px dashed #000;margin:9px 0}
+.rc .h{font-size:14px;font-weight:700;margin-bottom:2px}
+.rc .net{font-size:19px;font-weight:700;margin:4px 0 8px}
+.rc .it{margin-top:10px}.rc .it:first-of-type{margin-top:0}
+.rc .gap{margin-top:12px}
+.rc .ft{margin-top:2px}
+.rc .end{margin-top:12px;align-items:flex-end}
 .rc .pb{page-break-after:always}
 .a4{font-family:Sarabun,sans-serif;color:#000;font-size:14px}
 .a4 table{width:100%;border-collapse:collapse}
@@ -2830,30 +2834,30 @@ function rcDetail(d) {
 }
 /** ใบเสร็จแบบ: หัวร้าน → พนักงาน/ลูกค้า → รายการ (ชื่อ + ยอดขวา, จำนวน x ราคา) → รวมทั้งหมด → วิธีชำระ → ข้อความท้าย → วันเวลา 24 ชม. + เลขบิล */
 function receiptHtml(b, copy, st0) {
-  const st = st0 || D.settings;
+  const st = st0 || D.settings, B = f2;
   const vatOn = bool(st['ราคารวม VAT 7% แล้ว']) && b.vat;
   const title = b.status === 'ค้างชำระ' ? 'ใบส่งของ / บิลค้างชำระ' : st['เลขประจำตัวผู้เสียภาษี'] && vatOn ? 'ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ' : '';
   const gen = !b.cust || /^ลูกค้าทั่วไป/.test(b.cust);
   let h = '<div style="margin-bottom:6px">' + rcHead(title, st) + '</div>' + (copy ? '<div class="c">(' + esc(copy) + ')</div>' : '') +
-    (b.staff ? '<div>พนักงาน: ' + esc(b.staff) + '</div>' : '') +
+    '<div class="gap"></div>' + (b.staff ? '<div>พนักงาน: ' + esc(b.staff) + '</div>' : '') +
     '<div>ระบบขายหน้าร้าน: POS</div>' +
     (gen ? '' : '<div>ลูกค้า: ' + esc(b.cust) + '</div>') +
     (!gen && b.custAddr ? '<div>ที่อยู่: ' + esc(b.custAddr) + '</div>' : '') +
     (!gen && b.custTax ? '<div>เลขประจำตัวผู้เสียภาษี: ' + esc(b.custTax) + '</div>' : '') + (b.tier && b.tier !== tiers()[0].name && b.tier !== 'ปลีก' ? '<div>ราคา' + esc(b.tier) + '</div>' : '') + '<hr>';
-  b.items.forEach((i, k) => { const dt = rcDetail(i.detail); h += '<div class="row"' + (k ? ' style="margin-top:5px"' : '') + '><span style="flex:1;min-width:0">' + esc(i.name) + '</span><span>' + f2(i.amount) + '</span></div>' + (dt ? '<div style="padding-left:8px">' + esc(dt) + '</div>' : '') + '<div>' + fq(i.qty) + ' x ' + f2(i.price) + '</div>'; });
-  h += '<hr>' + (b.disc || b.redeem ? '<div class="row"><span>รวม ' + fq(b.count) + ' ชิ้น</span><span>' + f2(b.sub) + '</span></div>' : '') +
-    (b.disc ? '<div class="row"><span>ส่วนลด' + (b.discLabel ? ' ' + esc(b.discLabel) : '') + '</span><span>-' + f2(b.disc) + '</span></div>' : '') +
-    (b.redeem ? '<div class="row"><span>แลกแต้ม</span><span>-' + f2(b.redeem) + '</span></div>' : '') +
-    '<div class="row net"><span>รวมทั้งหมด</span><span>' + f2(b.net) + '</span></div>' +
-    (vatOn ? '<div class="row"><span>มูลค่าสินค้า</span><span>' + f2(b.net - b.vat) + '</span></div><div class="row"><span>VAT 7%</span><span>' + f2(b.vat) + '</span></div>' : '') +
-    (b.method === SPLIT_M && b.split ? SPK.filter((k) => nm(b.split[k[0]])).map((k) => '<div class="row"><span>' + k[1] + '</span><span>' + f2(nm(b.split[k[0]])) + '</span></div>').join('') + (b.change ? '<div class="row" style="font-weight:700"><span>เงินทอน (เงินสด)</span><span>' + f2(b.change) + '</span></div>' : '') :
-      b.method === 'เงินสด' ? '<div class="row"><span>เงินสด</span><span>' + f2(b.received) + '</span></div><div class="row" style="font-weight:700"><span>เงินทอน</span><span>' + f2(b.change) + '</span></div>' :
-      b.method === 'เครดิตอู่' || b.method === 'ค้างชำระ' ? '<div class="row" style="font-weight:700"><span>' + (b.method === 'ค้างชำระ' ? 'ค้างชำระ' : 'ค้างชำระ (เครดิต)') + '</span><span>' + f2(b.net) + '</span></div><div>ครบกำหนด ' + esc(b.due) + '</div><div style="margin-top:14px">ผู้รับของ ........................................</div>' :
-        '<div class="row"><span>' + esc(b.method) + '</span><span>' + f2(b.net) + '</span></div>') +
-    (b.ptsBal != null && b.ptsBal !== undefined ? '<hr>' + (b.earned ? '<div class="row"><span>' + (b.ptPending ? 'แต้มที่จะได้เมื่อชำระ' : 'ได้แต้มบิลนี้') + '</span><span>' + f2(b.earned) + '</span></div>' : '') + '<div class="row"><span>แต้มคงเหลือ</span><span>' + f2(b.ptsBal) + '</span></div>' : '') +
+  b.items.forEach((i, k) => { const dt = rcDetail(i.detail); h += '<div class="it"' + (k ? '' : ' style="margin-top:0"') + '><div class="row"><span style="flex:1;min-width:0">' + esc(i.name) + '</span><span>' + B(i.amount) + '</span></div>' + (dt ? '<div style="padding-left:8px">' + esc(dt) + '</div>' : '') + '<div>' + fq(i.qty) + ' x ' + B(i.price) + '</div></div>'; });
+  h += '<hr>' + (b.disc || b.redeem ? '<div class="row"><span>รวม ' + fq(b.count) + ' ชิ้น</span><span>' + B(b.sub) + '</span></div>' : '') +
+    (b.disc ? '<div class="row"><span>ส่วนลด' + (b.discLabel ? ' ' + esc(b.discLabel) : '') + '</span><span>-' + B(b.disc) + '</span></div>' : '') +
+    (b.redeem ? '<div class="row"><span>แลกแต้ม</span><span>-' + B(b.redeem) + '</span></div>' : '') +
+    '<div class="row net"><span>รวมทั้งหมด</span><span>' + B(b.net) + '</span></div>' +
+    (vatOn ? '<div class="row"><span>มูลค่าสินค้า</span><span>' + B(b.net - b.vat) + '</span></div><div class="row"><span>VAT 7%</span><span>' + B(b.vat) + '</span></div>' : '') +
+    (b.method === SPLIT_M && b.split ? SPK.filter((k) => nm(b.split[k[0]])).map((k) => '<div class="row"><span>' + k[1] + '</span><span>' + B(nm(b.split[k[0]])) + '</span></div>').join('') + (b.change ? '<div class="row" style="font-weight:700"><span>เงินทอน (เงินสด)</span><span>' + B(b.change) + '</span></div>' : '') :
+      b.method === 'เงินสด' ? '<div class="row"><span>เงินสด</span><span>' + B(b.received) + '</span></div><div class="row" style="font-weight:700"><span>เงินทอน</span><span>' + B(b.change) + '</span></div>' :
+      b.method === 'เครดิตอู่' || b.method === 'ค้างชำระ' ? '<div class="row" style="font-weight:700"><span>' + (b.method === 'ค้างชำระ' ? 'ค้างชำระ' : 'ค้างชำระ (เครดิต)') + '</span><span>' + B(b.net) + '</span></div><div>ครบกำหนด ' + esc(b.due) + '</div><div style="margin-top:14px">ผู้รับของ ........................................</div>' :
+        '<div class="row"><span>' + esc(b.method) + '</span><span>' + B(b.net) + '</span></div>') +
+    (b.ptsBal != null && b.ptsBal !== undefined ? '<hr>' + (b.earned ? '<div class="row"><span>' + (b.ptPending ? 'แต้มที่จะได้เมื่อชำระ' : 'ได้แต้มบิลนี้') + '</span><span>' + B(b.earned) + '</span></div>' : '') + '<div class="row"><span>แต้มคงเหลือ</span><span>' + B(b.ptsBal) + '</span></div>' : '') +
     (b.status === 'ยกเลิก' ? '<hr><div class="c" style="font-weight:700">*** บิลนี้ถูกยกเลิกแล้ว ***</div>' : '') +
     '<hr>' + (String(st['ข้อความท้ายใบเสร็จ'] || '').trim() ? '<div class="c">' + rcLines(st['ข้อความท้ายใบเสร็จ']) + '</div>' : '') +
-    '<div class="row" style="margin-top:6px"><span>' + esc(b.date) + '</span><span>#' + esc(b.no) + '</span></div>';
+    '<div class="row end"><span>' + esc(b.date) + '</span><span>#' + esc(b.no) + '</span></div>';
   return h;
 }
 /* ----- ใบเสนอราคา A4 (ดูก่อน → ดาวน์โหลด PDF หรือพิมพ์เป็นใบเสร็จ) ----- */
