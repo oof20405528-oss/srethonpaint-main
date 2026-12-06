@@ -599,12 +599,12 @@ main{padding:16px 20px 32px;width:100%}
   #print{display:block}
   html,body{background:#fff;margin:0!important;padding:0!important;height:auto!important;min-height:0!important}
 }
-.rc{font-family:'Noto Sans Thai',Sarabun,sans-serif;color:#000;font-size:12.5px;line-height:1.55;padding:3mm 0}
+.rc{font-family:'Noto Sans Thai',Sarabun,sans-serif;color:#000;font-size:11px;line-height:1.6;padding:3mm 0}
 .rc .c{text-align:center}
 .rc .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .rc hr{border:0;border-top:1px dashed #000;margin:9px 0}
-.rc .h{font-size:14px;font-weight:700;margin-bottom:2px}
-.rc .net{font-size:19px;font-weight:700;margin:4px 0 8px}
+.rc .h{font-size:12.5px;font-weight:700;margin-bottom:2px}
+.rc .net{font-size:16.5px;font-weight:700;margin:4px 0 8px}
 .rc .it{margin-top:10px}.rc .it:first-of-type{margin-top:0}
 .rc .gap{margin-top:12px}
 .rc .ft{margin-top:2px}
@@ -2835,7 +2835,7 @@ function rcDetail(d) {
 }
 /** ใบเสร็จแบบ: หัวร้าน → พนักงาน/ลูกค้า → รายการ (ชื่อ + ยอดขวา, จำนวน x ราคา) → รวมทั้งหมด → วิธีชำระ → ข้อความท้าย → วันเวลา 24 ชม. + เลขบิล */
 function receiptHtml(b, copy, st0) {
-  const st = st0 || D.settings, B = f2;
+  const st = st0 || D.settings, B = (v) => '฿' + f2(v);
   const vatOn = bool(st['ราคารวม VAT 7% แล้ว']) && b.vat;
   const title = b.status === 'ค้างชำระ' ? 'ใบส่งของ / บิลค้างชำระ' : st['เลขประจำตัวผู้เสียภาษี'] && vatOn ? 'ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ' : '';
   const gen = !b.cust || /^ลูกค้าทั่วไป/.test(b.cust);
