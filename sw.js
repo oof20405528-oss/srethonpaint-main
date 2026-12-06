@@ -1,6 +1,6 @@
 // เก็บเฉพาะตัวแอป (หน้าเปล่า ไอคอน) ไว้ในเครื่อง ข้อมูลร้านยังโหลดจาก Google ทุกครั้ง
-const CACHE = 'sritonpaint-main-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'sritonpaint-main-v2';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
