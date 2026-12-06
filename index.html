@@ -164,6 +164,9 @@ main{padding:16px 20px 32px;width:100%}
 .p2tot{display:flex;flex-direction:column;gap:4px;background:#fff3ef;border-radius:14px;padding:12px 14px;color:#9a3412;font-size:15px;line-height:1.5}
 .p2tot b{font-size:34px;color:#c63f1e;line-height:1.1}
 .p2note{margin:0}
+.qdact{display:flex;gap:10px}.qdact .p2ok{flex:1}
+.qddel{flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 18px;border:1.5px solid #f3c4bf;background:#fff5f4;color:#d92d20;border-radius:16px;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.qddel svg{width:20px;height:20px;fill:currentColor}
 .qd .qdlab{font-size:14px;margin-bottom:-8px}
 .qdrow{display:flex;align-items:center;gap:10px}
 .qdrow input{flex:1;min-width:0;height:64px;border:2px solid var(--ink);border-radius:16px;text-align:center;font-size:34px;font-weight:700;outline:none;background:#fff}
@@ -891,6 +894,7 @@ body.sheet .mscrim{display:block;position:fixed;inset:0;background:#15171c80;z-i
 .cpay2 .cp1 b{font-size:19px}.cpay2 .cp1 small{font-size:12px;opacity:.9}
 .cpay2 .cp2{font-size:28px;font-weight:700;white-space:nowrap}
 .lsum{display:none}
+.lswdel{display:none}
 .bcust{display:none}
 @media (min-width:901px){#cart .bcust{display:inline-block}}
 @media (min-width:901px){
@@ -914,12 +918,18 @@ body.vsell header,body.vwd header{right:var(--billw)}
 #cart .bhd2{text-align:left!important;font-size:12px}
 #cart .tot .big{display:none}
 #cart .tot{font-size:13px}
-#cart .lwrap{border-bottom:1px solid #eceae4}
+#cart .lwrap{border-bottom:1px solid #eceae4;position:relative;overflow:hidden}
+
+#cart .lswdel{position:absolute;top:0;right:0;bottom:0;width:88px;border:0;background:#d92d20;color:#fff;font:inherit;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+#cart .lswdel svg{width:20px;height:20px;fill:currentColor}
+#cart .lwrap.open .lswdel{display:none}
 #cart .lwrap .line{display:none;border-bottom:0;padding:2px 0 12px}
 #cart .lwrap.open .line{display:flex}
 #cart .lwrap.open .lnm{display:none}
 #cart .lsum{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;width:100%;border:0;background:transparent;font:inherit;color:var(--ink);text-align:left;padding:12px 2px;cursor:pointer}
 #cart .lsum:hover,#cart .lwrap.open .lsum{background:#f6f4ee}
+#cart .lsum{position:relative;z-index:1;background:#fff!important;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#cart .lsum:hover{background:#f6f4ee!important}
 #cart .lsn{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cart .lsa{font-size:15px;font-weight:700;text-align:right;white-space:nowrap}
 #cart .lsq{grid-column:1/-1;font-size:13px;color:var(--mute)}
@@ -1784,7 +1794,7 @@ function drawPad() {
     '</div><div class="p2keys">' + keys.map((k) => '<button data-a="padk" data-n="' + k + '"' + (k === 'del' ? ' aria-label="ลบ"' : '') + '>' + (k === 'del' ? '⌫' : k) + '</button>').join('') + '</div></div>' +
     (groups.length ? '<div class="p2add">' + groups.map((g) => '<div class="p2grp"><span class="mute">' + esc(g) + '</span>' + D.addons[g].map((o) => { const k = g + '\u0001' + o.n; return '<button class="chipb' + (P.add[k] ? ' on' : '') + '" data-a="padadd" data-k="' + esc(k) + '">' + (P.add[k] ? '✓ ' : '') + esc(o.n) + (o.p ? ' +' + fm(o.p) : '') + '</button>'; }).join('') + '</div>').join('') + '</div>' : '') +
     '<label class="lab p2note">ความคิดเห็น<input class="inp" id="pad_note" data-i="padnote" value="' + esc(P.note || '') + '" placeholder="ใส่ข้อคิดเห็น (แสดงในบิลใต้สินค้า)" autocomplete="off"></label>' +
-    '<button class="p2ok" id="padokbtn" data-a="padok">' + (P.edit != null ? 'บันทึก' : 'เพิ่มลงบิล') + '</button></div>');
+    '<div class="qdact">' + (P.edit != null ? '<button class="qddel" data-a="rmline" data-n="' + P.edit + '">' + ICON.del + 'ลบรายการ</button>' : '') + '<button class="p2ok" id="padokbtn" data-a="padok">' + (P.edit != null ? 'บันทึก' : 'เพิ่มลงบิล') + '</button></div></div>');
   const box = document.querySelector('#modal .box'); if (box) box.classList.add('wide');
   const v = $('#pad_val'); if (v && !open) { v.focus(); v.select(); }
   updPad();
@@ -1836,7 +1846,7 @@ function qtyDlg(key, i) {
     '<div class="qdrow"><button class="qdb" data-a="qdk" data-n="-1" aria-label="ลดจำนวน">−</button><input id="qd_qty" class="mono" data-i="qdqty" inputmode="decimal" autocomplete="off" aria-label="จำนวน" value="' + fq(S.qd.qty).replace(/,/g, '') + '"><button class="qdb" data-a="qdk" data-n="1" aria-label="เพิ่มจำนวน">+</button></div>' +
     '<label class="lab">ความคิดเห็น<input class="inp" id="qd_note" data-i="qdnote" value="' + esc(S.qd.note) + '" placeholder="ใส่ข้อคิดเห็น (แสดงในบิลใต้สินค้า)" autocomplete="off"></label>' +
     '<div class="qdtot"><span class="mute">รวม</span><b class="mono" id="qd_tot"></b></div>' +
-    '<button class="p2ok" data-a="qdok">' + (l ? 'บันทึก' : 'เพิ่มลงบิล') + '</button></div>');
+    '<div class="qdact">' + (l ? '<button class="qddel" data-a="rmline" data-n="' + i + '">' + ICON.del + 'ลบรายการ</button>' : '') + '<button class="p2ok" data-a="qdok">' + (l ? 'บันทึก' : 'เพิ่มลงบิล') + '</button></div></div>');
   const box = document.querySelector('#modal .box'); if (box) box.classList.add('qdbox');
   const q = $('#qd_qty'); if (q) { q.focus(); q.select(); }
   updQd();
@@ -2201,7 +2211,7 @@ function drawCart() {
     const adtxt = (l.addons || []).length ? '+ ' + addTxt(l.addons) : '';
     const sub = l.type === 'p' ? (l.p ? esc([adtxt, sp ? sp.u : su ? fq(su.x) + ' ' + l.p.sub.base : sv ? '' : isUnits(l.p) ? l.p.sub.base : l.p.unit, l.note].filter(Boolean).join(' · ')) + (l.price > 0 ? ' @' + f2(l.price) : ' <b style="color:var(--bad)">ยังไม่มีราคา</b>') : '') : esc(l.detail) + ' · ' + f2(l.price);
     const qtx = sv ? fq(l.qty) : fq(l.qty) + (sp ? '' : su ? ' ' + su.n : '');
-    h += '<div class="lwrap' + (S.lopen === i ? ' open' : '') + '"><button class="lsum" data-a="lopen" data-n="' + i + '" aria-expanded="' + (S.lopen === i) + '"><span class="lsn">' + nameH + '</span><span class="lsa" id="ls' + i + '">' + fm(l.price * l.qty) + '</span><span class="lsq" id="lq' + i + '">' + (l.price > 0 ? esc(qtx) + ' × ' + fm(l.price) : '<b style="color:var(--bad)">ยังไม่มีราคา</b>') + '</span>' + (l.type === 'p' && l.note ? '<span class="lsnote">' + esc(l.note) + '</span>' : '') + '</button>' +
+    h += '<div class="lwrap' + (S.lopen === i ? ' open' : '') + '"><button class="lsum" data-a="lopen" data-n="' + i + '" aria-expanded="' + (S.lopen === i) + '"><span class="lsn">' + nameH + '</span><span class="lsa" id="ls' + i + '">' + fm(l.price * l.qty) + '</span><span class="lsq" id="lq' + i + '">' + (l.price > 0 ? esc(qtx) + ' × ' + fm(l.price) : '<b style="color:var(--bad)">ยังไม่มีราคา</b>') + '</span>' + (l.type === 'p' && l.note ? '<span class="lsnote">' + esc(l.note) + '</span>' : '') + '</button><button class="lswdel" data-a="rmline" data-n="' + i + '" tabindex="-1" aria-label="ลบรายการนี้">' + ICON.del + '<span>ลบ</span></button>' +
       '<div class="line"><div class="lnm"><div style="font-weight:600;font-size:16px">' + nameH + '</div><div class="mute" style="font-size:13px">' + sub + '</div></div>' +
       '<button class="qbtn" data-a="dec" data-n="' + i + '" aria-label="ลดจำนวน">−</button><input class="qin mono" data-i="qty" data-c="qty" data-n="' + i + '" inputmode="decimal" aria-label="จำนวน" value="' + fq(l.qty).replace(/,/g, '') + '"><button class="qbtn" data-a="inc" data-n="' + i + '" aria-label="เพิ่มจำนวน">+</button>' +
       '<span class="mono r lamt" id="la' + i + '">' + fm(l.price * l.qty) + '</span><button class="qbtn ldel" data-a="rmline" data-n="' + i + '" aria-label="ลบรายการนี้" title="ลบรายการนี้">' + ICON.del + '</button></div></div>';
@@ -5362,7 +5372,7 @@ function redeemMax(c, t) {
 
 /* ================= event ================= */
 const ACT = {
-  lopen: (d) => { const i = Number(d.n), now = Date.now(), T = S.ltap; S.ltap = { i: i, t: now }; if (T && T.i === i && now - T.t < DBL_MS && lineEdit(i)) { S.ltap = null; return; } S.lopen = S.lopen === i ? null : i; drawCart(); },
+  lopen: (d) => { const i = Number(d.n); if (SW.moved) { SW.moved = false; return; } if (SW.open) { swClose(); return; } if (lineEdit(i)) return; S.lopen = S.lopen === i ? null : i; drawCart(); },
   view: (d) => { const inApp = isMob() || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); if (d.v === 'bo' && START_VIEW !== 'bo' && D.url && !inApp) { const w2 = window.open(D.url + '?view=bo', '_blank'); if (w2) { toast('เปิดหลังบ้านในแท็บใหม่แล้ว'); return; } } S.view = d.v; closeModal(); if (d.v === 'bills') { S.bills.list = []; } render(); },
   ierot: () => { S.ie.rot = (S.ie.rot + 90) % 360; S.ie.paint && S.ie.paint(); },
   iereset: () => { Object.assign(S.ie, { zoom: 1, x: 0, y: 0, rot: 0 }); drawImgEditor(); },
@@ -5666,7 +5676,7 @@ const ACT = {
   custpick0: (d) => { S.custId = d.n; S.custOpen = false; S.redeem = 0; const c = cust(); S.tier = defTier(c); drawCart(); drawGrid(); },
   inc: (d) => { const l = S.cart[Number(d.n)]; if (!l) return; if (l.type === 'p') { const p = prodBy(l.key); if (strict() && p && !p.sub && p.stock !== '' && cartQty(l.key) + 1 > p.stock) { toast(p.name + ' เหลือในสต็อก ' + fq(p.stock), true); return; } } l.qty++; drawCart(); drawGrid(); },
   opadd: (d) => { const p = prodBy(d.k), price = nm($('#op_price').value), qty = nm($('#op_qty').value); if (!(price > 0)) { toast('ใส่ราคาก่อน', true); return; } if (!(qty > 0)) { toast('จำนวนไม่ถูกต้อง', true); return; } S.cart.push({ type: 'p', key: d.k, qty: qty, price: price }); closeModal(); drawGrid(); drawCart(); },
-  rmline: (d) => { const i = Number(d.n), l = S.cart[i]; if (!l) return;
+  rmline: (d) => { const i = Number(d.n), l = S.cart[i]; if (!l) return; SW.open = null; if (S.qd || S.pad) { S.qd = null; S.pad = null; closeModal(); }
     if (dw().on && !d.ok) { const ln = totals().lines[i]; needWho('ลบสินค้าออกจากบิล', 'del').then((w) => { if (!w) return; dwLog({ type: 'ลบสินค้า', staff: w.name, pin: w.pin || '', amount: ln ? ln.price * ln.qty : 0, detail: ln ? (ln.p ? ln.p.name : ln.name || '') + ' ×' + fq(ln.qty) : '' }).then(() => ACT.rmline({ n: d.n, ok: 1 })).catch(fail); }); return; }
     S.cart.splice(i, 1); const p = l.type === 'p' ? prodBy(l.key) : null; toast('ลบ ' + (p ? p.name : l.name || 'รายการ') + ' ออกจากบิลแล้ว'); drawCart(); drawGrid(); },
   dec: (d) => { const i = Number(d.n), l = S.cart[i]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(i, 1); drawCart(); drawGrid(); },
@@ -6279,11 +6289,34 @@ document.addEventListener('dragover', (e) => { const r = e.target.closest && e.t
 document.addEventListener('dragend', () => { DRAG = null; document.querySelectorAll('.srow.drag,.srow.over').forEach((x) => x.classList.remove('drag', 'over')); });
 document.addEventListener('drop', (e) => { const r = e.target.closest && e.target.closest('.srow'); if (!r || DRAG == null) return; e.preventDefault(); const O = S.bo.sort, to = Number(r.dataset.i), from = DRAG; DRAG = null; if (from === to) { openSort(); return; } const k = O.keys.splice(from, 1)[0]; O.keys.splice(to, 0, k); O.dirty = true; openSort(); });
 document.addEventListener('keydown', (e) => { if (S.pad && !$('#modal').hidden && e.key === 'Enter') { e.preventDefault(); padOk(); } else if (S.qd && $('#qd_qty') && e.key === 'Enter') { e.preventDefault(); qdOk(); } });
-// มือถือ: ดับเบิลแตะชื่อรายการในบิล → แก้จำนวน/ปริมาตร + ความคิดเห็น
-document.addEventListener('dblclick', (e) => {
-  if (S.view !== 'sell' || !$('#modal').hidden || !e.target.closest('#cart .lnm')) return;
+// มือถือ: แตะชื่อรายการในบิล → แก้จำนวน/ปริมาตร + ความคิดเห็น
+document.addEventListener('click', (e) => {
+  if (S.view !== 'sell' || !e.target.closest('#cart .lnm')) return;
   const b = e.target.closest('#cart .lwrap').querySelector('.lsum'); if (b) lineEdit(Number(b.dataset.n));
 });
+// คอม: กดค้างที่รายการในบิลแล้วลากไปทางซ้าย → โผล่ปุ่มลบ (กดแล้วลบทันที)
+const SW = { el: null, x0: 0, y0: 0, base: 0, dx: 0, on: false, moved: false, open: null };
+const SW_W = 88;
+function swSet(el, x, anim) { el.style.transition = anim ? 'transform .18s ease' : 'none'; el.style.transform = x ? 'translateX(' + x + 'px)' : ''; }
+function swClose() { if (SW.open && SW.open.isConnected) swSet(SW.open, 0, true); SW.open = null; }
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('#cart .lsum');
+  if (SW.open && SW.open !== el && !e.target.closest('#cart .lswdel')) swClose();
+  if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  Object.assign(SW, { el: el, x0: e.clientX, y0: e.clientY, base: SW.open === el ? -SW_W : 0, dx: 0, on: false });
+});
+document.addEventListener('pointermove', (e) => {
+  if (!SW.el) return;
+  const dx = e.clientX - SW.x0, dy = e.clientY - SW.y0;
+  if (!SW.on) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) { if (Math.abs(dy) > 10) SW.el = null; return; } SW.on = true; try { SW.el.setPointerCapture(e.pointerId); } catch (er) { /* */ } }
+  SW.dx = dx; swSet(SW.el, Math.max(-SW_W - 20, Math.min(0, SW.base + dx)), false); e.preventDefault();
+});
+const swEnd = () => {
+  const el = SW.el; SW.el = null; if (!el || !SW.on) return;
+  SW.moved = true; setTimeout(() => { SW.moved = false; }, 350);
+  if (SW.base + SW.dx < -SW_W / 2) { swSet(el, -SW_W, true); SW.open = el; } else { swSet(el, 0, true); if (SW.open === el) SW.open = null; }
+};
+document.addEventListener('pointerup', swEnd); document.addEventListener('pointercancel', swEnd);
 document.addEventListener('click', (e) => {
   if (S.menuOpen && !e.target.closest('.bmenu') && !e.target.closest('.kebab')) { S.menuOpen = false; if (S.view === 'sell') drawCart(); }
   const el = e.target.closest('[data-a]');
