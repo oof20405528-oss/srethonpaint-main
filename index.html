@@ -163,6 +163,15 @@ main{padding:16px 20px 32px;width:100%}
 .p2pre button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .p2tot{display:flex;flex-direction:column;gap:4px;background:#fff3ef;border-radius:14px;padding:12px 14px;color:#9a3412;font-size:15px;line-height:1.5}
 .p2tot b{font-size:34px;color:#c63f1e;line-height:1.1}
+.p2note{margin:0}
+.qd .qdlab{font-size:14px;margin-bottom:-8px}
+.qdrow{display:flex;align-items:center;gap:10px}
+.qdrow input{flex:1;min-width:0;height:64px;border:2px solid var(--ink);border-radius:16px;text-align:center;font-size:34px;font-weight:700;outline:none;background:#fff}
+.qdb{width:64px;height:64px;flex:none;border:0;border-radius:16px;background:#f1f2f4;font-size:30px;cursor:pointer}
+.qdb:hover{background:#e6e8eb}
+.qdtot{display:flex;justify-content:space-between;align-items:baseline;background:#fff3ef;border-radius:14px;padding:12px 14px;color:#9a3412}
+.qdtot b{font-size:28px;color:#c63f1e}
+#modal .box.qdbox{max-width:520px}
 .p2keys{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:72px;gap:8px}
 .p2keys button{border:0;border-radius:14px;background:#f1f2f4;font-size:28px;font-family:'JetBrains Mono',ui-monospace,monospace;cursor:pointer}
 .p2keys button:active{background:#e2e4e8}
@@ -914,6 +923,8 @@ body.vsell header,body.vwd header{right:var(--billw)}
 #cart .lsn{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cart .lsa{font-size:15px;font-weight:700;text-align:right;white-space:nowrap}
 #cart .lsq{grid-column:1/-1;font-size:13px;color:var(--mute)}
+#cart .lsnote{grid-column:1/-1;font-size:13px;color:#9a3412;margin-top:2px;white-space:pre-wrap;word-break:break-word}
+#cart .lsnote::before{content:'💬 '}
 #cart .tot,#cart .cust{display:none}
 #cart .blines{margin-top:4px;border-top:1px solid #eceae4}
 #cart .bhead{display:flex;align-items:center;gap:8px;min-height:52px;padding-bottom:10px}
@@ -922,7 +933,7 @@ body.vsell header,body.vwd header{right:var(--billw)}
 #cart .bcust{height:34px;padding:0 14px;border:1px solid #d4d0c6;background:#fff;border-radius:999px;font:inherit;font-size:13px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 #cart .bcust.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 #cart .bhead .kebab{position:static}
-.grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.grid{grid-template-columns:repeat(6,minmax(0,1fr))}
 .prod{min-height:150px;background:#f3f3f5}
 .prod .nm{font-size:15px}
 .prod .pr{font-size:20px;font-weight:700}
@@ -1772,7 +1783,8 @@ function drawPad() {
       '<div id="padtot" class="p2tot"></div>' +
     '</div><div class="p2keys">' + keys.map((k) => '<button data-a="padk" data-n="' + k + '"' + (k === 'del' ? ' aria-label="ลบ"' : '') + '>' + (k === 'del' ? '⌫' : k) + '</button>').join('') + '</div></div>' +
     (groups.length ? '<div class="p2add">' + groups.map((g) => '<div class="p2grp"><span class="mute">' + esc(g) + '</span>' + D.addons[g].map((o) => { const k = g + '\u0001' + o.n; return '<button class="chipb' + (P.add[k] ? ' on' : '') + '" data-a="padadd" data-k="' + esc(k) + '">' + (P.add[k] ? '✓ ' : '') + esc(o.n) + (o.p ? ' +' + fm(o.p) : '') + '</button>'; }).join('') + '</div>').join('') + '</div>' : '') +
-    '<button class="p2ok" id="padokbtn" data-a="padok">เพิ่มลงบิล</button></div>');
+    '<label class="lab p2note">ความคิดเห็น<input class="inp" id="pad_note" data-i="padnote" value="' + esc(P.note || '') + '" placeholder="ใส่ข้อคิดเห็น (แสดงในบิลใต้สินค้า)" autocomplete="off"></label>' +
+    '<button class="p2ok" id="padokbtn" data-a="padok">' + (P.edit != null ? 'บันทึก' : 'เพิ่มลงบิล') + '</button></div>');
   const box = document.querySelector('#modal .box'); if (box) box.classList.add('wide');
   const v = $('#pad_val'); if (v && !open) { v.focus(); v.select(); }
   updPad();
@@ -1781,11 +1793,11 @@ function updPad() {
   const el = $('#padtot'); if (!el || !S.pad) return;
   const x = padCalc(), ok = $('#padokbtn');
   document.querySelectorAll('.p2pre button').forEach((b) => b.classList.toggle('on', b.dataset.n === S.pad.val));
-  if (!(x.n > 0) || !(x.base > 0)) { el.innerHTML = '<span class="mute">' + (!(x.base > 0) ? 'ใส่ราคาเต็มก่อน' : 'พิมพ์' + (x.vol ? 'ปริมาตร' : 'จำนวน')) + '</span><b class="mono">-</b>'; if (ok) ok.textContent = 'เพิ่มลงบิล'; return; }
+  if (!(x.n > 0) || !(x.base > 0)) { el.innerHTML = '<span class="mute">' + (!(x.base > 0) ? 'ใส่ราคาเต็มก่อน' : 'พิมพ์' + (x.vol ? 'ปริมาตร' : 'จำนวน')) + '</span><b class="mono">-</b>'; if (ok) ok.textContent = S.pad.edit != null ? 'บันทึก' : 'เพิ่มลงบิล'; return; }
   const lines = x.vol ? fm(x.base) + ' × ' + fq(x.n) + (S.pad.ml ? ' ลิตร' : '') + ' = ' + fm(x.raw) + (x.rp !== x.raw ? '<br>ปัดเป็น ' + fm(x.rp) : '') : fm(x.base) + ' × ' + fq(x.n) + ' = ' + fm(r2(x.base * x.n));
   const adds = x.adds.length ? '<br>+ ' + x.adds.map((a) => esc(a.n)).join(', ') + ' ' + fm(x.vol ? x.as : r2(x.as * x.n)) : '';
   el.innerHTML = '<span>' + lines + adds + '</span><b class="mono">' + fm(x.total) + '</b>';
-  if (ok) ok.textContent = 'เพิ่มลงบิล · ' + fm(x.total);
+  if (ok) ok.textContent = (S.pad.edit != null ? 'บันทึก · ' : 'เพิ่มลงบิล · ') + fm(x.total);
 }
 function padOk() {
   const P = S.pad, p = prodBy(P.key), x = padCalc();
@@ -1795,9 +1807,67 @@ function padOk() {
   const pu = padUnit(P, p);
   if (x.vol) { line.vol = x.n; if (P.u != null && P.u !== 'b') line.unit = P.u; if (!(pu.price > 0)) line.base = x.base; }
   else if (!(priceOf(p) > 0)) line.price = x.base;
-  S.cart.push(line);
-  S.pad = null; closeModal(); toast('เพิ่ม ' + p.name + ' แล้ว'); drawGrid(); drawCart();
+  const note = String(P.note || '').trim(); if (note) line.note = note;
+  const ed = P.edit != null && S.cart[P.edit] && S.cart[P.edit].key === P.key ? P.edit : null;
+  if (ed != null) S.cart.splice(ed, 1, line); else S.cart.push(line);
+  S.pad = null; closeModal(); toast((ed != null ? 'แก้ ' : 'เพิ่ม ') + p.name + ' แล้ว'); drawGrid(); drawCart();
 }
+/** ดับเบิลคลิกรายการในบิลที่มาจากแป้น (ปริมาตร / ส่วนขยาย) → เปิดแป้นเดิมพร้อมค่าเดิมให้แก้ */
+function editPad(i) {
+  const l = S.cart[i], p = l && prodBy(l.key); if (!p) return;
+  const add = {}; (l.addons || []).forEach((a) => { add[a.g + '\u0001' + a.n] = true; });
+  const vol = l.vol != null;
+  S.pad = { key: p.key, val: String(vol ? l.vol : l.qty), base: vol ? (l.base != null ? String(l.base) : '') : (l.price != null ? String(l.price) : ''), add: add, ml: false,
+    u: l.unit != null ? l.unit : vol && !isVol(p) ? 'b' : null, note: l.note || '', edit: i };
+  drawPad();
+}
+/* ----- จำนวน + ความคิดเห็น (ดับเบิลคลิกสินค้านับชิ้น / รายการในบิล) ----- */
+function qtyDlg(key, i) {
+  const p = prodBy(key); if (!p) return;
+  const l = i != null ? S.cart[i] : null;
+  S.qd = { key: key, i: i == null ? null : i, qty: l ? l.qty : 1, note: l ? l.note || '' : '' };
+  const price = l ? (totals().lines[i] || {}).price || 0 : lineSubPrice(p, { type: 'p', key: key, qty: 1 });
+  S.qd.price = price;
+  const sp = l && l.part != null && isParts(p) ? p.sub.parts[l.part].n : l && l.unit != null && isUnits(p) ? p.sub.units[l.unit].n : '';
+  const left = p.stock !== '' && p.stock != null ? ' · เหลือ ' + (isUnits(p) ? esc(unitsFmt(p, p.stock)) : fq(p.stock) + ' ' + esc(p.unit || '')) : '';
+  openModal('<div class="pad2 qd">' +
+    '<div class="p2head"><button class="qbtn" data-a="close" aria-label="ปิด">✕</button><div style="flex:1;min-width:0"><b>' + esc(p.name) + (sp ? ' · ' + esc(sp) : '') + '</b><div class="mute">' + (price > 0 ? 'ราคา ' + fm(price) + ' ต่อ 1 ' + esc(sp || p.unit || 'ชิ้น') : 'ยังไม่มีราคา') + left + '</div></div></div>' +
+    '<div class="qdlab mute">จำนวน</div>' +
+    '<div class="qdrow"><button class="qdb" data-a="qdk" data-n="-1" aria-label="ลดจำนวน">−</button><input id="qd_qty" class="mono" data-i="qdqty" inputmode="decimal" autocomplete="off" aria-label="จำนวน" value="' + fq(S.qd.qty).replace(/,/g, '') + '"><button class="qdb" data-a="qdk" data-n="1" aria-label="เพิ่มจำนวน">+</button></div>' +
+    '<label class="lab">ความคิดเห็น<input class="inp" id="qd_note" data-i="qdnote" value="' + esc(S.qd.note) + '" placeholder="ใส่ข้อคิดเห็น (แสดงในบิลใต้สินค้า)" autocomplete="off"></label>' +
+    '<div class="qdtot"><span class="mute">รวม</span><b class="mono" id="qd_tot"></b></div>' +
+    '<button class="p2ok" data-a="qdok">' + (l ? 'บันทึก' : 'เพิ่มลงบิล') + '</button></div>');
+  const box = document.querySelector('#modal .box'); if (box) box.classList.add('qdbox');
+  const q = $('#qd_qty'); if (q) { q.focus(); q.select(); }
+  updQd();
+}
+function updQd() { const el = $('#qd_tot'); if (el && S.qd) el.textContent = fm(r2(S.qd.price * nm(S.qd.qty))); }
+function qdOk() {
+  const Q = S.qd; if (!Q) return;
+  const p = prodBy(Q.key); if (!p) return;
+  const n = r2(nm(Q.qty)), note = String(Q.note || '').trim();
+  const l = Q.i != null ? S.cart[Q.i] : null;
+  if (Q.i != null && (!l || l.key !== Q.key)) { S.qd = null; closeModal(); return; }
+  if (!(n > 0)) { if (l) { S.cart.splice(Q.i, 1); S.qd = null; closeModal(); toast('ลบ ' + p.name + ' ออกจากบิลแล้ว'); drawGrid(); drawCart(); } else toast('ใส่จำนวนก่อน', true); return; }
+  if (!p.sub && strict() && p.stock !== '' && cartQty(Q.key) - (l ? l.qty : 0) + n > p.stock) { toast(p.name + ' เหลือในสต็อก ' + fq(p.stock) + ' ' + p.unit, true); return; }
+  if (l) { l.qty = n; if (note) l.note = note; else delete l.note; }
+  else {
+    const m = !note && S.cart.find((x) => x.type === 'p' && x.key === Q.key && x.price == null && !x.note && x.part == null && x.unit == null && x.vol == null);
+    if (m) m.qty = r2(m.qty + n); else { const nl = { type: 'p', key: Q.key, qty: n }; if (note) nl.note = note; S.cart.push(nl); }
+  }
+  S.qd = null; closeModal(); toast((l ? 'แก้ ' : 'เพิ่ม ') + p.name + ' แล้ว'); drawGrid(); drawCart();
+}
+const DBL_MS = 400;
+/** เปิดหน้าต่างแก้รายการในบิล (ปริมาตร → แป้นเดิม · นับชิ้น → จำนวน + ความคิดเห็น) */
+function lineEdit(i) {
+  const l = S.cart[i]; if (!l || l.type !== 'p') return false;
+  const p = prodBy(l.key); if (!p) return false;
+  S.lopen = null; drawCart();
+  if (l.vol != null || needPad(p)) editPad(i); else qtyDlg(l.key, i);
+  return true;
+}
+/** สินค้าที่กดครั้งเดียวแล้วลงบิลทันที (ไม่มีแป้น / ไม่ต้องเลือกหน่วย) */
+const tapAdds = (p) => p && !p.sub && !needPad(p) && !isOpen(p);
 
 function askPrice(p) {
   openModal('<h2>' + esc(p.name) + '</h2><div class="mute">สินค้านี้ใส่ราคาตอนขาย</div>' +
@@ -2131,7 +2201,7 @@ function drawCart() {
     const adtxt = (l.addons || []).length ? '+ ' + addTxt(l.addons) : '';
     const sub = l.type === 'p' ? (l.p ? esc([adtxt, sp ? sp.u : su ? fq(su.x) + ' ' + l.p.sub.base : sv ? '' : isUnits(l.p) ? l.p.sub.base : l.p.unit, l.note].filter(Boolean).join(' · ')) + (l.price > 0 ? ' @' + f2(l.price) : ' <b style="color:var(--bad)">ยังไม่มีราคา</b>') : '') : esc(l.detail) + ' · ' + f2(l.price);
     const qtx = sv ? fq(l.qty) : fq(l.qty) + (sp ? '' : su ? ' ' + su.n : '');
-    h += '<div class="lwrap' + (S.lopen === i ? ' open' : '') + '"><button class="lsum" data-a="lopen" data-n="' + i + '" aria-expanded="' + (S.lopen === i) + '"><span class="lsn">' + nameH + '</span><span class="lsa" id="ls' + i + '">' + fm(l.price * l.qty) + '</span><span class="lsq" id="lq' + i + '">' + (l.price > 0 ? esc(qtx) + ' × ' + fm(l.price) : '<b style="color:var(--bad)">ยังไม่มีราคา</b>') + '</span></button>' +
+    h += '<div class="lwrap' + (S.lopen === i ? ' open' : '') + '"><button class="lsum" data-a="lopen" data-n="' + i + '" aria-expanded="' + (S.lopen === i) + '"><span class="lsn">' + nameH + '</span><span class="lsa" id="ls' + i + '">' + fm(l.price * l.qty) + '</span><span class="lsq" id="lq' + i + '">' + (l.price > 0 ? esc(qtx) + ' × ' + fm(l.price) : '<b style="color:var(--bad)">ยังไม่มีราคา</b>') + '</span>' + (l.type === 'p' && l.note ? '<span class="lsnote">' + esc(l.note) + '</span>' : '') + '</button>' +
       '<div class="line"><div class="lnm"><div style="font-weight:600;font-size:16px">' + nameH + '</div><div class="mute" style="font-size:13px">' + sub + '</div></div>' +
       '<button class="qbtn" data-a="dec" data-n="' + i + '" aria-label="ลดจำนวน">−</button><input class="qin mono" data-i="qty" data-c="qty" data-n="' + i + '" inputmode="decimal" aria-label="จำนวน" value="' + fq(l.qty).replace(/,/g, '') + '"><button class="qbtn" data-a="inc" data-n="' + i + '" aria-label="เพิ่มจำนวน">+</button>' +
       '<span class="mono r lamt" id="la' + i + '">' + fm(l.price * l.qty) + '</span><button class="qbtn ldel" data-a="rmline" data-n="' + i + '" aria-label="ลบรายการนี้" title="ลบรายการนี้">' + ICON.del + '</button></div></div>';
@@ -2229,7 +2299,6 @@ function billMenuHtml(t) {
   return '<div class="bmenu" role="menu">' +
     '<button role="menuitem" data-a="bmdel"' + (any ? '' : ' disabled') + '>' + ICON.del + 'ลบบิล</button>' +
     '<button role="menuitem" data-a="bmquote"' + (has ? '' : ' disabled') + '>' + ICON.print + 'พิมพ์บิล (ใบเสนอราคา)</button>' +
-    '<button role="menuitem" data-a="reprintlast"' + (S.lastBill ? '' : ' disabled') + '>' + ICON.print + 'พิมพ์ใบเสร็จล่าสุดซ้ำ</button>' +
     '<button role="menuitem" data-a="bmowe"' + (has ? '' : ' disabled') + '>' + ICON.owe + 'ค้างชำระ</button>' +
     '<button role="menuitem" data-a="bmdrawer">' + ICON.drawer + 'สั่งเปิดลิ้นชักเก็บเงิน</button>' +
     '<button role="menuitem" data-a="bmsync">' + ICON.sync + 'ซิงค์ข้อมูล</button>' +
@@ -5293,7 +5362,7 @@ function redeemMax(c, t) {
 
 /* ================= event ================= */
 const ACT = {
-  lopen: (d) => { const i = Number(d.n); S.lopen = S.lopen === i ? null : i; drawCart(); },
+  lopen: (d) => { const i = Number(d.n), now = Date.now(), T = S.ltap; S.ltap = { i: i, t: now }; if (T && T.i === i && now - T.t < DBL_MS && lineEdit(i)) { S.ltap = null; return; } S.lopen = S.lopen === i ? null : i; drawCart(); },
   view: (d) => { const inApp = isMob() || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); if (d.v === 'bo' && START_VIEW !== 'bo' && D.url && !inApp) { const w2 = window.open(D.url + '?view=bo', '_blank'); if (w2) { toast('เปิดหลังบ้านในแท็บใหม่แล้ว'); return; } } S.view = d.v; closeModal(); if (d.v === 'bills') { S.bills.list = []; } render(); },
   ierot: () => { S.ie.rot = (S.ie.rot + 90) % 360; S.ie.paint && S.ie.paint(); },
   iereset: () => { Object.assign(S.ie, { zoom: 1, x: 0, y: 0, rot: 0 }); drawImgEditor(); },
@@ -5428,7 +5497,7 @@ const ACT = {
   ptestsend: () => sendPrint('<div class="rc" style="width:' + rcWidth() + '"><div class="c h">ทดสอบพิมพ์จาก ' + esc(devName()) + '</div><div class="c">' + new Date().toLocaleString('th-TH') + '</div><div class="c">ถ้าใบนี้ออก แปลว่าส่งพิมพ์จากมือถือได้แล้ว</div></div>', 'rc'),
   cstop: () => { window.scrollTo({ top: 0, behavior: 'smooth' }); const q = $('#q'); if (q) setTimeout(() => q.focus(), 250); },
   cat: (d) => { if (S.cat !== d.n && S.mix) Object.assign(S.mix, { ty: null, sz: null, pb: null, priceEdited: false, price: '' }); S.cat = d.n; S.sub = ''; S.q = ''; const q = $('#q'); if (q) q.value = ''; drawCats(); drawGrid(); scrollToList(); },
-  add: (d) => { const p = prodBy(d.k); if (p && isUnits(p) && isMob()) { openUnitPick(d.k); return; } if (p && isUnits(p)) { toast('กดเลือกหน่วยที่จะขาย (' + [p.sub.base].concat(p.sub.units.map((u) => u.n)).reverse().join(' / ') + ')'); return; } addProduct(d.k); },
+  add: (d) => { const now = Date.now(), T = S.tap; if (T && T.k === d.k && now - T.t < DBL_MS && tapAdds(prodBy(d.k))) { S.tap = null; S.cart = T.cart; drawGrid(); drawCart(); qtyDlg(d.k, null); return; } S.tap = { k: d.k, t: now, cart: JSON.parse(JSON.stringify(S.cart)) }; const p = prodBy(d.k); if (p && isUnits(p) && isMob()) { openUnitPick(d.k); return; } if (p && isUnits(p)) { toast('กดเลือกหน่วยที่จะขาย (' + [p.sub.base].concat(p.sub.units.map((u) => u.n)).reverse().join(' / ') + ')'); return; } addProduct(d.k); },
   mixsavecol: (d, el) => {
     const M = S.mix, code = String(M.code || '').trim();
     if (!code) { toast('ใส่รหัสสีก่อน', true); return; }
@@ -5725,6 +5794,8 @@ const ACT = {
   padk: (d) => { const P = S.pad; if (!P) return; if (d.n === 'del') P.val = P.val.slice(0, -1); else if (d.n === '.') { if (!P.val.includes('.')) P.val = (P.val || '0') + '.'; } else P.val = (P.val === '0' ? '' : P.val) + d.n; const v = $('#pad_val'); if (v) v.value = P.val; updPad(); },
   padadd: (d) => { const P = S.pad; if (!P) return; P.add[d.k] = !P.add[d.k]; const v = $('#pad_val'); if (v) P.val = v.value; drawPad(); },
   padok: () => padOk(),
+  qdok: () => qdOk(),
+  qdk: (d) => { const Q = S.qd; if (!Q) return; const v = $('#qd_qty'); Q.qty = String(Math.max(0, r2(nm(v ? v.value : Q.qty) + Number(d.n)))); if (v) v.value = Q.qty; updQd(); },
   pnew: () => { syncDraft(); S.bo.pk = ''; S.bo.pf = (S.bo.drafts || {}).__new || prodForm(null); drawBoProducts(); if (!isMob()) { pfOpen(); return; } if (isMob()) { document.body.classList.add('pedit'); const x = $('.pform'); if (x) x.scrollTop = 0; } },
   psel: (d) => { syncDraft(); S.bo.pk = d.n; const sv = (S.bo.saving || {})[d.n]; S.bo.pf = (S.bo.drafts || {})[d.n] || (sv ? JSON.parse(JSON.stringify(sv)) : null) || prodForm(S.bo.prods.find((p) => p.key === d.n)); if (sv) toast('กำลังบันทึกการแก้ไขล่าสุดของสินค้านี้อยู่ · แสดงค่าที่เพิ่งแก้'); drawBoProducts(); if (!isMob()) { pfOpen(); return; } if (isMob()) { document.body.classList.add('pedit'); const x = $('.pform'); if (x) x.scrollTop = 0; } },
   pfclose: () => { if (!isMob()) { closeModal(); return; } syncDraft(); document.body.classList.remove('pedit'); },
@@ -6059,6 +6130,9 @@ const INP = {
   agi: (v, el) => { agDirty(); S.bo.ag[Number(el.dataset.n)].items[Number(el.dataset.k)][el.dataset.f] = v; },
   padval: (v) => { if (S.pad) { S.pad.val = v.replace(/[^\d.]/g, ''); updPad(); } },
   padbase: (v) => { if (S.pad) { S.pad.base = v; updPad(); } },
+  padnote: (v) => { if (S.pad) S.pad.note = v; },
+  qdqty: (v) => { if (S.qd) { S.qd.qty = v.replace(/[^\d.]/g, ''); updQd(); } },
+  qdnote: (v) => { if (S.qd) S.qd.note = v; },
   ptq: (v) => { S.bo.ptq = v; drawPtList(); },
   tname: (v, el) => { S.bo.tedit[Number(el.dataset.n)].name = v; },
   pfx: (v, el) => { S.bo.pf.xp[el.dataset.n] = v; updProfit(); },
@@ -6204,7 +6278,12 @@ document.addEventListener('dragstart', (e) => { const r = e.target.closest && e.
 document.addEventListener('dragover', (e) => { const r = e.target.closest && e.target.closest('.srow'); if (!r || DRAG == null) return; e.preventDefault(); document.querySelectorAll('.srow.over').forEach((x) => x.classList.remove('over')); r.classList.add('over'); });
 document.addEventListener('dragend', () => { DRAG = null; document.querySelectorAll('.srow.drag,.srow.over').forEach((x) => x.classList.remove('drag', 'over')); });
 document.addEventListener('drop', (e) => { const r = e.target.closest && e.target.closest('.srow'); if (!r || DRAG == null) return; e.preventDefault(); const O = S.bo.sort, to = Number(r.dataset.i), from = DRAG; DRAG = null; if (from === to) { openSort(); return; } const k = O.keys.splice(from, 1)[0]; O.keys.splice(to, 0, k); O.dirty = true; openSort(); });
-document.addEventListener('keydown', (e) => { if (S.pad && !$('#modal').hidden && e.key === 'Enter') { e.preventDefault(); padOk(); } });
+document.addEventListener('keydown', (e) => { if (S.pad && !$('#modal').hidden && e.key === 'Enter') { e.preventDefault(); padOk(); } else if (S.qd && $('#qd_qty') && e.key === 'Enter') { e.preventDefault(); qdOk(); } });
+// มือถือ: ดับเบิลแตะชื่อรายการในบิล → แก้จำนวน/ปริมาตร + ความคิดเห็น
+document.addEventListener('dblclick', (e) => {
+  if (S.view !== 'sell' || !$('#modal').hidden || !e.target.closest('#cart .lnm')) return;
+  const b = e.target.closest('#cart .lwrap').querySelector('.lsum'); if (b) lineEdit(Number(b.dataset.n));
+});
 document.addEventListener('click', (e) => {
   if (S.menuOpen && !e.target.closest('.bmenu') && !e.target.closest('.kebab')) { S.menuOpen = false; if (S.view === 'sell') drawCart(); }
   const el = e.target.closest('[data-a]');
