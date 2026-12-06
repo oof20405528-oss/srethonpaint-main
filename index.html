@@ -501,8 +501,9 @@ main{padding:16px 20px 32px;width:100%}
 .bonav button.on{background:#fff;color:var(--ink);font-weight:600}
 .bomain{flex:999 1 640px;display:flex;flex-direction:column;gap:14px}
 .bo{align-items:stretch}
+#bgst .bgp.fresh{background:#fff;color:var(--mute);border:1px solid var(--line);font-size:13px;box-shadow:none}
 #bgst{position:fixed;top:72px;right:12px;z-index:45;display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(440px,92vw)}
-@media (min-width:901px){body.vsell #bgst{top:auto;right:auto;bottom:14px;left:14px;align-items:flex-start;flex-direction:column-reverse}}
+@media (min-width:901px){body:not(.vbo) #bgst{top:auto;right:auto;bottom:14px;left:14px;align-items:flex-start;flex-direction:column-reverse}}
 .bgp{background:#15171c;color:#fff;padding:8px 12px;border-radius:10px;font-size:14px;box-shadow:0 6px 20px #0003}.bgp.ok{background:#1f7a4d}.bgp.err{background:#fdecec;color:#7a1d16;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #f1b5b0}
 .ptcard{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .ptscroll{flex:1 1 auto;min-height:0;overflow:auto}
@@ -945,6 +946,15 @@ body.vsell header,body.vwd header{right:var(--billw)}
 #cart .bcust.on{border-color:var(--acc);color:var(--acc);font-weight:600}
 #cart .bhead .kebab{position:static}
 .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sell>#cart.bill{display:flex;flex-direction:column;overflow:hidden}
+.sell>#cart>.blines{flex:1 1 auto;min-height:0;overflow:hidden}
+.sell>#cart>.cdock{margin-top:auto;padding-top:6px}
+.cdots{display:flex;justify-content:center;gap:0;margin:-6px 0 -4px}
+.cdots:empty{display:none}
+.cdots button{height:22px;padding:0 4px;border:0;background:transparent;cursor:pointer;display:flex;align-items:center}
+.cdots button::before{content:'';display:block;width:9px;height:9px;border-radius:999px;background:#d4d0c6;transition:width .15s,background .15s}
+.cdots button.on::before{width:22px;background:var(--ink)}
+.cdots button:hover::before{background:#a8a396}.cdots button.on:hover::before{background:var(--ink)}
 .prod{min-height:150px;background:#f3f3f5}
 .prod .nm{font-size:15px}
 .prod .pr{font-size:20px;font-weight:700}
@@ -1036,6 +1046,21 @@ function perfLog(fn, ms, extra) {
   if (PERF.length > 300) PERF.splice(0, PERF.length - 300);
   clearTimeout(perfLog.t); perfLog.t = setTimeout(() => { try { localStorage.setItem(LSP + 'perf', JSON.stringify(PERF)); } catch (e) {} }, 800);
 }
+/* ----- หน้าประวัติบิล / ยอดขาย / ลิ้นชัก: ขึ้นข้อมูลที่จำไว้ทันที แล้วอัปเดตเบื้องหลัง ----- */
+const dayKey = () => new Date().toDateString();
+const daySnap = (k) => { const x = LS.get(k, null); return x && x.day === dayKey() ? x.v : null; };
+const daySnapSet = (k, v) => LS.set(k, { day: dayKey(), v: v });
+const typing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('#view, #modal') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+let FRESH_ON = false;
+function freshTag(on) { if (FRESH_ON === !!on) return; FRESH_ON = !!on; bgShow(); }
+/** หลังบันทึกอะไรก็ตาม (ขาย ยกเลิก เบิก จ่ายเงิน) → อัปเดตข้อมูล 3 หน้าไว้ล่วงหน้า เปิดเมื่อไรก็เป็นปัจจุบัน */
+let FRESH_T = null;
+function freshenLater() {
+  clearTimeout(FRESH_T);
+  FRESH_T = setTimeout(() => {
+    if (S.view !== 'today') refreshToday(); if (S.view !== 'bills') loadBills(true); if (dw().on && S.view !== 'drawer') loadShift(true);
+  }, 3000);
+}
 function call(fn) {
   const args = Array.prototype.slice.call(arguments, 1);
   const ck = READS[fn] ? fn + JSON.stringify(args) : '';
@@ -1044,7 +1069,7 @@ function call(fn) {
   return rpc(fn, args).then((r) => {
     perfLog(fn, performance.now() - t0, fn === 'getInit' && r && r.perf ? { srv: r.perf } : null);
     if (ck) CACHE[ck] = JSON.stringify(r);
-    else if (WRITES[fn]) { WARM.lastWrite = Date.now(); dataChanged(r && r.ver); try { if (BC) BC.postMessage(fn); } catch (e) {} }
+    else if (WRITES[fn]) { WARM.lastWrite = Date.now(); dataChanged(r && r.ver); try { if (BC) BC.postMessage(fn); } catch (e) {} if (/^(saveSale|voidBill|withdraw|withdrawDelete|shiftCash|shiftOpen|shiftClose|closeDay|custPay|drawerCash)$/.test(fn)) freshenLater(); }
     return r;
   }, (e) => { perfLog(fn, performance.now() - t0, { err: 1 }); throw (e && e.message ? e : new Error(String(e))); });
 }
@@ -1293,10 +1318,12 @@ function drawMe() {
 /* ---------- แท็บ ลิ้นชักเก็บเงิน (กะ) ---------- */
 function renderShift() {
   $('#view').innerHTML = '<div class="shiftwrap" id="shiftv"><div class="empty">กำลังโหลดข้อมูลกะ…</div></div>';
+  if (!S.shift) S.shift = daySnap('shiftSnap');
+  if (S.shift) { drawShift(); freshTag(true); }
   loadShift();
 }
-function loadShift() {
-  return call('shiftStatus', devTok()).then((r) => { S.shift = r; if (S.view === 'drawer') drawShift(); }).catch(fail);
+function loadShift(silent) {
+  return call('shiftStatus', devTok()).then((r) => { S.shift = r; daySnapSet('shiftSnap', r); if (S.view === 'drawer') { freshTag(false); if (!typing()) drawShift(); } }).catch((e) => { if (S.view === 'drawer') freshTag(false); if (!silent && !S.shift) fail(e); });
 }
 function drawShift() {
   const r = S.shift, el = $('#shiftv'); if (!el || !r) return;
@@ -1356,6 +1383,7 @@ function render() {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.view));
   { const mq = $('#mquick'); if (mq) { const toWd = S.view !== 'wd'; mq.dataset.v = toWd ? 'wd' : 'sell'; mq.textContent = toWd ? '🧪 เบิก' : '🛒 ขาย'; mq.classList.toggle('wd', toWd); } }
   { const ob = document.querySelector('#tabs button.on'), ml = $('#mmlab'); if (ml && ob) ml.textContent = ob.textContent; document.body.classList.remove('mmopen'); const mb = $('#mmenu'); if (mb) mb.setAttribute('aria-expanded', 'false'); }
+  freshTag(false);
   document.body.classList.toggle('vsell', S.view === 'sell');
   document.body.classList.toggle('vwd', S.view === 'wd');
   document.body.classList.remove('wdsheet', 'mcatopen');
@@ -1395,12 +1423,30 @@ function renderWd() {
     '<input id="wdq" data-i="wdq" aria-label="ค้นหาสินค้าที่จะเบิก" placeholder="' + (isMob() ? 'ค้นหา / สแกน' : 'ค้นหา / ยิงบาร์โค้ด ทุกสินค้า (F2)') + '" autocomplete="off" value="' + esc(W.q) + '"><button class="mcat" id="wdmcat" data-a="mcat" aria-label="เลือกหมวด"></button></div><div id="wdmcats" class="mcats"></div>' +
     '<div id="wdcats"></div><div id="wdgrid" class="grid"></div></section>' +
     '<aside class="bill wdbill" id="wdcart" aria-label="รายการที่จะเบิก"></aside></div><div class="mbar" id="wdbar"></div>';
-  if (!W.data) { $('#wdgrid').innerHTML = '<div class="empty">กำลังโหลดสินค้า…</div>'; loadWd(); }
+  if (!W.data) W.data = LS.get('wdSnap', null) || wdLocal();
   drawWdCats(); drawWdGrid(); drawWdCart();
+  if (!W.at || Date.now() - W.at > 15000) loadWd(); // ข้อมูลใหม่โหลดเบื้องหลัง ไม่ต้องรอ
 }
+/** ยังไม่เคยโหลด: ใช้สินค้าที่มีในเครื่องแสดงไปก่อน (ทุน/รายการวันนี้ตามมาทีหลัง) */
+function wdLocal() {
+  return { local: true, list: [], freq: [], products: (D.products || []).map((p) => ({ key: p.key, code: p.code, barcode: p.barcode, name: p.name, cat: p.cat, unit: p.unit, cost: p.cost, stock: p.stock, reorder: p.reorder, sub: p.sub || null })) };
+}
+function wdSnap() { const W = wdS(); if (W.data && !W.data.local) LS.set('wdSnap', W.data); }
 function loadWd() {
   const W = wdS(); if (W.loading) return; W.loading = true;
-  call('wdInit').then((r) => { W.loading = false; W.data = r; if (S.view === 'wd') { drawWdCats(); drawWdGrid(); drawWdCart(); } }).catch((e) => { W.loading = false; fail(e); });
+  call('wdInit').then((r) => {
+    W.loading = false; W.at = Date.now();
+    const pend = ((W.data || {}).list || []).filter((x) => x.pend);
+    W.data = r; if (pend.length && BGQ.busy) r.list = pend.concat(r.list);
+    wdSnap();
+    if (S.view === 'wd') { drawWdCats(); drawWdGrid(); drawWdCart(); }
+  }).catch((e) => { W.loading = false; if (!W.data || W.data.local) fail(e); });
+}
+/** ปรับสต็อกในเครื่องทันที (sign -1 เบิก, +1 คืน) · สินค้าแยกส่วนรอตัวเลขจากเซิร์ฟเวอร์ */
+function wdLocalStock(key, qty, unit, sign) {
+  const a = wdProd(key), b = prodBy(key), p = a || b; if (!p || isParts(p)) return;
+  const x = isUnits(p) && unit != null && unit !== '' && p.sub.units[unit] ? p.sub.units[unit].x : 1;
+  [a, b].forEach((o) => { if (o && o.stock !== '' && o.stock != null) o.stock = r2(nm(o.stock) + sign * x * nm(qty)); });
 }
 function drawWdCats() {
   const W = wdS(), el = $('#wdcats'); if (!el || !W.data) return;
@@ -1425,19 +1471,19 @@ function drawWdGrid() {
   const P = W.data.products, q = W.q.trim().toLowerCase();
   let list;
   if (q) list = P.filter((p) => (p.name + ' ' + (p.code || '') + ' ' + (p.barcode || '')).toLowerCase().includes(q));
-  else if (W.cat === '⭐') list = W.data.freq.map((k) => P.find((p) => p.key === k)).filter(Boolean);
+  else if (W.cat === '⭐') { list = W.data.freq.map((k) => P.find((p) => p.key === k)).filter(Boolean); if (!list.length) list = P; } // ยังไม่มีที่เบิกบ่อย → แสดงทั้งหมด
   else list = P.filter((p) => (p.cat || 'ไม่มีหมวด') === W.cat);
   if (!list.length) { el.innerHTML = '<div class="empty">' + (q ? 'ไม่พบสินค้า' : W.cat === '⭐' ? 'ยังไม่มีสินค้าที่เบิกบ่อย · เลือกหมวดด้านบน หรือค้นหา (เบิกไปสักพัก สินค้าที่เบิกประจำจะขึ้นที่นี่เอง)' : 'ไม่มีสินค้าในหมวดนี้') + '</div>'; return; }
   if (isMob()) {
     el.innerHTML = list.slice(0, 150).map((p) => { const n = W.items.filter((x) => x.key === p.key).reduce((a, x) => a + nm(x.qty), 0), low = p.stock !== '' && p.stock <= p.reorder;
-      return '<div class="wdrow' + (n ? ' in' : '') + '"><button class="wdrn" data-a="wdadd" data-k="' + esc(p.key) + '"><b>' + esc(p.name) + '</b><small' + (low ? ' class="low"' : '') + '>' + esc(wdStockTxt(p)) + (nm(p.cost) > 0 ? '' : ' · ยังไม่มีทุน') + '</small></button>' +
+      return '<div class="wdrow' + (n ? ' in' : '') + '"><button class="wdrn" data-a="wdadd" data-k="' + esc(p.key) + '"><b>' + esc(p.name) + '</b><small' + (low ? ' class="low"' : '') + '>' + esc(wdStockTxt(p)) + (nm(p.cost) > 0 || W.data.local ? '' : ' · ยังไม่มีทุน') + '</small></button>' +
         (n ? '<button class="wdsb" data-a="wdstep" data-k="' + esc(p.key) + '" data-n="-1" aria-label="ลด">−</button><span class="wdn mono">' + fq(n) + '</span>' : '') +
         '<button class="wdsb" data-a="wdadd" data-k="' + esc(p.key) + '" aria-label="เพิ่ม">+</button></div>'; }).join('') +
       (list.length > 150 ? '<div class="mute" style="padding:10px 4px">แสดง 150 รายการแรก · พิมพ์ค้นหาเพื่อหาตัวอื่น</div>' : '');
     return;
   }
   el.innerHTML = list.slice(0, 150).map((p) => { const n = W.items.filter((x) => x.key === p.key).reduce((a, x) => a + nm(x.qty), 0), low = p.stock !== '' && p.stock <= p.reorder;
-    return '<button class="prod wdprod' + (n ? ' in' : '') + '" data-a="wdadd" data-k="' + esc(p.key) + '"><span class="badge"' + (n ? '' : ' hidden') + '>' + fq(n) + '</span><span class="mute" style="font-size:12px">' + esc(p.cat || '') + '</span><span class="nm">' + esc(p.name) + '</span><span style="font-size:13px;margin-top:auto' + (low ? ';color:var(--bad)' : ';color:var(--mute)') + '">' + esc(wdStockTxt(p)) + '</span>' + (nm(p.cost) > 0 ? '' : '<span style="font-size:12px;color:#b45309">ยังไม่มีทุน</span>') + '</button>'; }).join('') +
+    return '<button class="prod wdprod' + (n ? ' in' : '') + '" data-a="wdadd" data-k="' + esc(p.key) + '"><span class="badge"' + (n ? '' : ' hidden') + '>' + fq(n) + '</span><span class="mute" style="font-size:12px">' + esc(p.cat || '') + '</span><span class="nm">' + esc(p.name) + '</span><span style="font-size:13px;margin-top:auto' + (low ? ';color:var(--bad)' : ';color:var(--mute)') + '">' + esc(wdStockTxt(p)) + '</span>' + (nm(p.cost) > 0 || W.data.local ? '' : '<span style="font-size:12px;color:#b45309">ยังไม่มีทุน</span>') + '</button>'; }).join('') +
     (list.length > 150 ? '<div class="mute" style="grid-column:1/-1">แสดง 150 รายการแรก · พิมพ์ค้นหาเพื่อหาตัวอื่น</div>' : '');
 }
 function drawWdCart() {
@@ -1458,7 +1504,7 @@ function drawWdCart() {
     '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="mute">ต้นทุนรวม</span><b class="mono" id="wdtot" style="font-size:20px">' + fm(tot) + '</b></div>' +
     '<button class="btn wdgo" data-a="wdgo"' + (W.items.length && !W.busy ? '' : ' disabled') + '>' + (W.busy ? 'กำลังบันทึก…' : 'ยืนยันเบิก ' + (W.items.length ? W.items.length + ' รายการ ' : '') + '(F9)') + '</button>' +
     '<div class="mute" style="font-size:13px;margin-top:4px">เบิกวันนี้</div><div class="wdtoday">' +
-    (today.length ? today.map((w) => '<div class="' + (w.del ? 'del' : '') + '"><span class="mono mute">' + esc(w.time) + '</span><span style="flex:1;min-width:0">' + esc(w.name) + (w.label ? ' · ' + esc(w.label) : '') + ' × ' + fq(w.qty) + ' <span class="mute">· ' + esc(w.purpose) + ' · ' + esc(w.staff || '-') + (w.note ? ' · ' + esc(w.note) : '') + (w.del ? ' · ลบโดย ' + esc(w.delBy) : '') + '</span></span>' + (w.del ? '' : '<button class="qbtn" style="color:var(--bad)" data-a="wddel" data-n="' + w.row + '" data-k="' + esc(w.id) + '" aria-label="ลบรายการเบิก">🗑</button>') + '</div>').join('') : '<div class="mute">ยังไม่มี</div>') + '</div>';
+    (today.length ? today.map((w) => '<div class="' + (w.del ? 'del' : '') + '"><span class="mono mute">' + (w.pend ? '⏳' : esc(w.time)) + '</span><span style="flex:1;min-width:0">' + esc(w.name) + (w.label ? ' · ' + esc(w.label) : '') + ' × ' + fq(w.qty) + ' <span class="mute">· ' + esc(w.purpose) + ' · ' + esc(w.staff || '-') + (w.note ? ' · ' + esc(w.note) : '') + (w.del ? ' · ลบโดย ' + esc(w.delBy) : '') + '</span></span>' + (w.del || w.pend ? '' : '<button class="qbtn" style="color:var(--bad)" data-a="wddel" data-n="' + w.row + '" data-k="' + esc(w.id) + '" aria-label="ลบรายการเบิก">🗑</button>') + '</div>').join('') : '<div class="mute">ยังไม่มี</div>') + '</div>';
 }
 function drawWdBar(tot) {
   const W = wdS(), el = $('#wdbar'); if (!el) return;
@@ -2225,7 +2271,7 @@ function drawCart() {
     '<div class="chold" style="display:flex;gap:8px;margin-top:8px"><button class="btn2" style="flex:1" data-a="hold"' + (t.count ? '' : ' disabled') + '>พักบิล</button><button class="btn2" style="flex:1" data-a="heldtoggle">บิลที่พักไว้ (' + S.held.length + ')</button></div>';
   { // คอม: ปุ่มย่อย 4 ช่อง + ปุ่มรับเงินที่มียอดในตัว
     const tn = (tiers().find((x) => x.id === S.tier) || {}).name || 'ปลีก', dis = t.count ? '' : ' disabled';
-    h += '<div class="cdock"><div class="ctiles">' +
+    h += '<div class="cdock"><div class="cdots" id="cdots"></div><div class="ctiles">' +
       '<button class="ctile' + (t.disc ? ' on' : '') + '" data-a="disctoggle">' + CICO.disc + '<span>' + (t.disc ? '−' + fm(t.disc) : 'ส่วนลด') + '</span></button>' +
       '<label class="ctile' + (tiers().length && S.tier !== tiers()[0].id ? ' on' : '') + '">' + CICO.tag + '<span>ราคา' + esc(tn) + '</span><select class="ctsel" data-c="tier" aria-label="ระดับราคา">' + tiers().map((x) => '<option value="' + esc(x.id) + '"' + (S.tier === x.id ? ' selected' : '') + '>ราคา' + esc(x.name) + '</option>').join('') + '</select></label>' +
       '<button class="ctile" data-a="hold"' + dis + '>' + CICO.hold + '<span>พักบิล</span></button>' +
@@ -2237,7 +2283,36 @@ function drawCart() {
   drawTot();
   drawMBar();
   if (S.custOpen) drawCustList();
+  billPage(t.lines.length);
 }
+/* คอม: รายการในบิลแบ่งเป็นหน้า (ไม่ต้องเลื่อน) · จุดบอกหน้าอยู่เหนือปุ่มส่วนลด/ราคา */
+const isDesk = () => !!(window.matchMedia && window.matchMedia('(min-width:901px)').matches);
+function billPage(n, again) {
+  const bl = $('#cart .blines'), dots = $('#cdots'); if (!bl || !dots) return;
+  const had = !!dots.innerHTML;
+  const rows = Array.prototype.slice.call(bl.children).filter((e) => e.classList.contains('lwrap'));
+  rows.forEach((r) => { r.style.display = ''; });
+  if (!isDesk() || !rows.length) { dots.innerHTML = ''; S.bpages = 1; return; }
+  if (n != null && n > (S.bLastN || 0)) S.bpage = 1e9; // เพิ่มสินค้าใหม่ → ไปหน้าสุดท้าย
+  if (n != null) S.bLastN = n;
+  const H = bl.clientHeight, pages = [[]]; let acc = 0;
+  rows.forEach((r) => { const h = r.offsetHeight; if (acc + h > H + 1 && pages[pages.length - 1].length) { pages.push([]); acc = 0; } pages[pages.length - 1].push(r); acc += h; });
+  const pg = Math.max(0, Math.min(pages.length - 1, S.bpage == null ? 0 : S.bpage));
+  S.bpage = pg; S.bpages = pages.length;
+  pages.forEach((p, i) => { if (i !== pg) p.forEach((r) => { r.style.display = 'none'; }); });
+  dots.innerHTML = pages.length > 1 ? pages.map((p, i) => '<button class="' + (i === pg ? 'on' : '') + '" data-a="bpage" data-n="' + i + '" aria-label="หน้า ' + (i + 1) + ' จาก ' + pages.length + '"' + (i === pg ? ' aria-current="true"' : '') + '></button>').join('') : '';
+  if (!again && had !== !!dots.innerHTML) billPage(null, true); // แถบจุดโผล่/หาย → ความสูงเปลี่ยน วัดใหม่
+}
+function billGo(i) { if (S.bpages > 1) { S.bpage = Math.max(0, Math.min(S.bpages - 1, i)); SW.open = null; billPage(); } }
+window.addEventListener('resize', () => { if (S.view === 'sell') billPage(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S.view === 'sell') billPage(); });
+// หมุนลูกกลิ้งบนรายการในบิล = เปลี่ยนหน้า
+let BWHEEL = 0;
+document.addEventListener('wheel', (e) => {
+  if (!e.target.closest('#cart .blines') || !isDesk() || !(S.bpages > 1)) return;
+  e.preventDefault(); const now = Date.now(); if (now - BWHEEL < 350 || Math.abs(e.deltaY) < 4) return; BWHEEL = now;
+  billGo(S.bpage + (e.deltaY > 0 ? 1 : -1));
+}, { passive: false });
 /** แถบบิลลอยด้านล่าง (มือถือ): จำนวนชิ้น · ลูกค้า · ยอด · ปุ่มรับเงิน */
 function drawMBar() {
   const el = $('#mbar'); if (!el) return;
@@ -2852,7 +2927,10 @@ function renderBills() {
     [['today', 'วันนี้'], ['7', '7 วัน'], ['30', '30 วัน']].map((r) => '<button class="chip' + (B.range === r[0] ? ' on' : '') + '" data-a="brange" data-n="' + r[0] + '">' + r[1] + '</button>').join('') +
     '</div><input class="inp" style="flex:1 1 260px;width:auto" data-i="bq" aria-label="ค้นหาบิล" placeholder="ค้นเลขบิล ชื่อลูกค้า หรือชื่อสินค้า" value="' + esc(B.q) + '"></div>' +
     '<div class="two"><section class="card main" style="padding:6px" id="blist"></section><section class="card side" id="bdet"></section></div>';
-  if (!B.list.length && !B.loading) loadBills(); else drawBills();
+  if (!B.list.length && B.range === 'today') { const sn = daySnap('billsSnap'); if (sn) { B.list = sn; B.cache.today = sn; if (!sn.find((b) => b.no === B.sel)) B.sel = sn[0] ? sn[0].no : null; } }
+  if (B.list.length) drawBills();
+  if (!B.loading) loadBills(!!B.list.length); // อัปเดตเบื้องหลังทุกครั้งที่เปิด
+  freshTag(!!B.list.length);
 }
 function loadBills(silent) {
   const range = S.bills.range;
@@ -2860,12 +2938,12 @@ function loadBills(silent) {
   if (!silent && !S.bills.list.length && $('#blist')) $('#blist').innerHTML = '<div class="empty">กำลังโหลดบิล…</div>';
   return call('listBills', { range: range }).then((l) => {
     S.bills.cache[range] = l;
-    S.bills.loading = false;
+    S.bills.loading = false; if (range === 'today') daySnapSet('billsSnap', l); if (S.view === 'bills') freshTag(false);
     if (S.bills.range !== range) return;
     S.bills.list = l;
     if (!l.find((b) => b.no === S.bills.sel)) S.bills.sel = l[0] ? l[0].no : null;
-    if (S.view === 'bills') drawBills();
-  }).catch((e) => { S.bills.loading = false; fail(e); });
+    if (S.view === 'bills' && !typing()) drawBills();
+  }).catch((e) => { S.bills.loading = false; if (S.view === 'bills') freshTag(false); if (!silent || !S.bills.list.length) fail(e); });
 }
 function billsShown() {
   const q = S.bills.q.trim().toLowerCase();
@@ -2957,14 +3035,31 @@ function askVoid() {
 function doVoid(btn) {
   const no = S.bills.sel, reason = $('#vreason').value.trim(), pin = $('#vpin').value.trim();
   if (!reason) { toast('ใส่เหตุผลก่อน', true); return; }
-  btn.disabled = true;
-  call('voidBill', no, pin, reason, staff()).then(() => { closeModal(); toast('ยกเลิกบิล ' + no + ' แล้ว · คืนสต็อกแล้ว'); loadBills(); loadInit(true); }).catch((e) => { btn.disabled = false; fail(e); });
+  // ยกเลิกทันทีบนจอ แล้วบันทึกเบื้องหลัง (รหัสผิด/ไม่สำเร็จ → กลับเป็นเหมือนเดิม + แจ้งที่มุมซ้ายล่าง)
+  const b = S.bills.list.find((x) => x.no === no), old = b ? b.status : '';
+  if (b) b.status = 'ยกเลิก';
+  closeModal(); toast('ยกเลิกบิล ' + no + ' แล้ว'); if (S.view === 'bills') drawBills();
+  bgRun('การยกเลิกบิล ' + no, () => call('voidBill', no, pin, reason, staff()).then(() => { loadBills(true); loadInit(true); })
+    .catch((e) => {
+      if (b && b.status === 'ยกเลิก') { b.status = old; if (S.view === 'bills') drawBills(); }
+      if (/รหัส/.test(String((e && e.message) || e)) && S.view === 'bills' && S.bills.sel === no) { ACT.bvoid(); const r = $('#vreason'); if (r) r.value = reason; toast(String(e.message || e), true); const v = $('#vpin'); if (v) v.focus(); return; }
+      throw e;
+    }));
 }
 
 /* ================= ยอดขายวันนี้ ================= */
 function renderToday() {
-  $('#view').innerHTML = '<div class="empty">กำลังสรุปยอดวันนี้…</div>';
-  call('todaySummary').then((t) => { S.today = t; if (S.counted === '' && t.closed) S.counted = String(t.closed.counted); drawToday(); }).catch(fail);
+  if (!S.today || S.todayDay !== dayKey()) { S.today = daySnap('todaySnap'); S.todayDay = dayKey(); }
+  if (S.today) { drawToday(); freshTag(true); } else $('#view').innerHTML = '<div class="empty">กำลังสรุปยอดวันนี้…</div>';
+  refreshToday();
+}
+function refreshToday() {
+  if (S.todayLoading) return; S.todayLoading = true;
+  return call('todaySummary').then((t) => {
+    S.todayLoading = false; S.today = t; S.todayDay = dayKey(); daySnapSet('todaySnap', t);
+    if (S.counted === '' && t.closed) S.counted = String(t.closed.counted);
+    if (S.view === 'today') { freshTag(false); if (!typing()) drawToday(); }
+  }).catch((e) => { S.todayLoading = false; if (S.view === 'today') freshTag(false); if (S.view === 'today' && !S.today) fail(e); });
 }
 function bars(list, val, lab) {
   const mx = Math.max.apply(null, list.map(val).concat([1]));
@@ -2973,6 +3068,7 @@ function bars(list, val, lab) {
 function drawToday() {
   const t = S.today;
   if (S.view !== 'today' || !t) return;
+  setTimeout(() => freshTag(!!S.todayLoading), 0);
   $('#view').innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:16px"><div style="flex:1 1 360px"><div class="mute">สรุปยอดขาย ' + esc(t.date) + ' · ถึง ' + esc(t.time) + '</div>' +
     '<div class="mono" style="font-size:40px;font-weight:700;line-height:1.1">' + fm(t.net) + '</div><div class="mute">' + t.bills + ' บิล' + (t.voids ? ' · ยกเลิก ' + t.voids + ' บิล (' + fm(t.voidAmt) + ' ไม่นับรวม)' : '') + '</div></div>' +
     '<button class="btn2" data-a="printsum">พิมพ์สรุปยอด</button>' + (dw().on ? '<button class="btn2" data-a="view" data-v="drawer">ปิดกะที่แท็บลิ้นชักเก็บเงิน</button>' : '<button class="btnacc" data-a="closeday">' + (t.closed ? 'ปิดยอดอีกครั้ง' : 'ปิดยอดวันนี้') + '</button>') + '</div>' +
@@ -3532,7 +3628,7 @@ function bgNext() {
     .finally(() => { if (job.el) job.el.disabled = false; BGQ.busy = null; bgShow(); bgNext(); });
 }
 function bgShow() {
-  const el = $('#bgst'); if (!el) return; let h = '';
+  const el = $('#bgst'); if (!el) return; let h = FRESH_ON ? '<div class="bgp fresh">กำลังอัปเดตข้อมูลล่าสุด…</div>' : '';
   if (BGQ.busy) h += '<div class="bgp">กำลังบันทึก' + esc(BGQ.busy.label) + '…' + (BGQ.q.length ? ' (รออีก ' + BGQ.q.length + ')' : '') + '</div>';
   else if (BGQ.ok && Date.now() - BGQ.ok.t < 2500) h += '<div class="bgp ok">บันทึก' + esc(BGQ.ok.label) + 'แล้ว ✓</div>';
   BGQ.errs.forEach((x, i) => { h += '<div class="bgp err"><span>บันทึก' + esc(x.label) + 'ไม่สำเร็จ · ' + esc(x.msg) + '</span><button class="btn2" data-a="bgretry" data-n="' + i + '">ลองใหม่</button><button class="linkbtn" data-a="bgdismiss" data-n="' + i + '">ปิด</button></div>'; });
@@ -5373,6 +5469,7 @@ function redeemMax(c, t) {
 
 /* ================= event ================= */
 const ACT = {
+  bpage: (d) => billGo(Number(d.n)),
   lopen: (d) => { const i = Number(d.n); if (SW.moved) { SW.moved = false; return; } if (SW.open) { swClose(); return; } if (lineEdit(i)) return; S.lopen = S.lopen === i ? null : i; drawCart(); },
   view: (d) => { const inApp = isMob() || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); if (d.v === 'bo' && START_VIEW !== 'bo' && D.url && !inApp) { const w2 = window.open(D.url + '?view=bo', '_blank'); if (w2) { toast('เปิดหลังบ้านในแท็บใหม่แล้ว'); return; } } S.view = d.v; closeModal(); if (d.v === 'bills') { S.bills.list = []; } render(); },
   ierot: () => { S.ie.rot = (S.ie.rot + 90) % 360; S.ie.paint && S.ie.paint(); },
@@ -5491,7 +5588,8 @@ const ACT = {
   shopengo: (d, el) => { const a = $('#sh_amt').value.trim(); if (a === '' || !(nm(a) >= 0)) { toast('ใส่เงินสดเริ่มต้น', true); return; }
     needWho('เปิดกะ', 'cash').then((w) => { if (!w) return; el.disabled = true; call('shiftOpen', { amount: a, staff: w.name, pin: w.pin || '', main: devTok() }).then((r) => { S.shift = r; closeModal(); toast('เปิดกะแล้ว'); D.drawer.shift = r.cur ? { id: r.cur.id } : null; drawShift(); loadInit(true); }).catch((e) => { el.disabled = false; fail(e); }); }); },
   shcashgo: (d, el) => { const a = $('#sh_amt').value.trim(), why = $('#sh_why').value.trim(); if (!(nm(a) > 0)) { toast('ใส่จำนวนเงิน', true); return; } if (!why) { toast('ใส่เหตุผลด้วย', true); return; }
-    needWho(d.n === 'นำเงินเข้า' ? 'จ่ายเงินเข้า' : 'จ่ายออก', 'cash').then((w) => { if (!w) return; el.disabled = true; call('shiftCash', { type: d.n, amount: a, reason: why, staff: w.name, pin: w.pin || '', main: devTok() }).then((r) => { S.shift = r; closeModal(); kickDrawer(); toast((d.n === 'นำเงินเข้า' ? 'จ่ายเงินเข้า ' : 'จ่ายออก ') + fm(nm(a)) + ' แล้ว'); drawShift(); kickDrawer(); }).catch((e) => { el.disabled = false; fail(e); }); }); },
+    needWho(d.n === 'นำเงินเข้า' ? 'จ่ายเงินเข้า' : 'จ่ายออก', 'cash').then((w) => { if (!w) return; closeModal(); kickDrawer(); toast((d.n === 'นำเงินเข้า' ? 'จ่ายเงินเข้า ' : 'จ่ายออก ') + fm(nm(a)) + ' แล้ว'); // ไม่ต้องรอ บันทึกเบื้องหลัง
+      bgRun(d.n === 'นำเงินเข้า' ? 'การจ่ายเงินเข้า' : 'การจ่ายออก', () => call('shiftCash', { type: d.n, amount: a, reason: why, staff: w.name, pin: w.pin || '', main: devTok() }).then((r) => { S.shift = r; daySnapSet('shiftSnap', r); if (S.view === 'drawer' && !typing()) drawShift(); kickDrawer(); })); }); },
   shclosego: (d, el) => { const a = $('#sh_amt').value.trim(); if (a === '' || !(nm(a) >= 0)) { toast('ใส่เงินสดที่นับได้', true); return; }
     needWho('ปิดกะ', 'cash').then((w) => { if (!w) return; el.disabled = true; call('shiftClose', { counted: a, staff: w.name, pin: w.pin || '', main: devTok() }).then((r) => {
       S.shift = r.status; D.drawer.shift = null; const c = r.closed; S.lastShift = c;
@@ -5929,12 +6027,23 @@ const ACT = {
     const W = wdS(); if (!W.items.length || W.busy) return;
     const bad = W.items.find((it) => !(nm(it.qty) > 0)); if (bad) { toast('ใส่จำนวนให้ถูกต้อง', true); return; }
     if (W.purpose === 'อื่นๆ' && !W.note.trim()) { toast('เลือก "อื่นๆ" ต้องใส่หมายเหตุว่าเบิกไปทำอะไร', true); return; }
+    if (strict()) { // เช็กสต็อกในเครื่องก่อน (เซิร์ฟเวอร์เช็กซ้ำอีกที)
+      const need = {}; W.items.forEach((it) => { const p = wdProd(it.key); if (!p || isParts(p) || p.stock === '' || p.stock == null) return; need[it.key] = (need[it.key] || 0) + nm(it.qty) * (isUnits(p) && it.unit != null && p.sub.units[it.unit] ? p.sub.units[it.unit].x : 1); });
+      const k = Object.keys(need).find((x) => need[x] > nm(wdProd(x).stock) + 1e-9); if (k) { const p = wdProd(k); toast('สต็อก ' + p.name + ' เหลือ ' + fq(p.stock) + ' ' + (isUnits(p) ? p.sub.base : p.unit || ''), true); return; }
+    }
     const go = (who) => {
-      W.busy = true; drawWdCart();
-      call('withdraw', { items: W.items.map((it) => ({ key: it.key, qty: nm(it.qty), part: it.part == null ? '' : it.part, unit: it.unit == null ? '' : it.unit })), purpose: W.purpose, note: W.note.trim(), staff: who.name, staffPin: who.pin || '', main: devTok(), dev: devName() }).then((r) => {
-        W.busy = false; wdApplyStocks(r); W.data.list = r.today.list; W.data.freq = r.today.freq; W.items = []; W.note = ''; document.body.classList.remove('wdsheet');
-        toast('เบิก ' + r.count + ' รายการแล้ว · ต้นทุน ' + fm(r.cost)); drawWdGrid(); drawWdCart();
-      }).catch((e) => { W.busy = false; drawWdCart(); fail(e); });
+      const items = W.items.slice(), payload = { items: items.map((it) => ({ key: it.key, qty: nm(it.qty), part: it.part == null ? '' : it.part, unit: it.unit == null ? '' : it.unit })), purpose: W.purpose, note: W.note.trim(), staff: who.name, staffPin: who.pin || '', main: devTok(), dev: devName() };
+      // เบิกทันที: ตัดสต็อกในเครื่อง ขึ้นรายการ "เบิกวันนี้" (⏳ รอบันทึก) แล้วบันทึกเบื้องหลัง
+      const pid = 'P' + Date.now(), cost = items.reduce((a, it) => { const p = wdProd(it.key); return a + (p ? wdLineCost(p, it) : 0); }, 0);
+      const pend = items.map((it, i) => { const p = wdProd(it.key) || {}; return { pend: pid, row: '', id: pid + i, name: p.name || '', label: p.sub ? wdUnitLabel(p, it) : '', qty: nm(it.qty), purpose: payload.purpose, staff: who.name, note: payload.note }; });
+      items.forEach((it) => wdLocalStock(it.key, it.qty, it.unit, -1));
+      W.data.list = pend.concat(W.data.list || []); W.items = []; W.note = ''; document.body.classList.remove('wdsheet');
+      toast('เบิก ' + items.length + ' รายการแล้ว' + (cost > 0 ? ' · ต้นทุน ' + fm(cost) : '')); drawWdGrid(); drawWdCart();
+      bgRun('การเบิก', () => call('withdraw', payload).then((r) => {
+        wdApplyStocks(r); const left = (W.data.list || []).filter((x) => x.pend && x.pend !== pid);
+        W.data.list = left.concat(r.today.list); W.data.freq = r.today.freq; wdSnap();
+        if (S.view === 'wd') { drawWdGrid(); drawWdCart(); } else if (S.view === 'sell') drawGrid();
+      }));
     };
     if (dw().on) { if (isMain()) go({ name: 'เครื่องหลัก', pin: '' }); else needWho('เบิก').then((w) => { if (w) go(w); }); }
     else go({ name: staff() || '', pin: '' });
@@ -5943,7 +6052,14 @@ const ACT = {
     const W = wdS(), w = (W.data.list || []).find((x) => String(x.row) === String(d.n) && x.id === d.k); if (!w) return;
     if (!confirm('ลบรายการเบิก ' + w.name + ' × ' + fq(w.qty) + '? สต็อกจะถูกคืน')) return;
     needWho('ลบรายการเบิก', 'del').then((who) => { if (!who) return;
-      call('withdrawDelete', w.row, w.id, who.name, who.pin || '', devTok(), '').then((r) => { wdApplyStocks(r); W.data.list = r.today.list; toast('ลบรายการเบิกแล้ว · คืนสต็อกแล้ว'); drawWdGrid(); drawWdCart(); }).catch(fail); });
+      // ลบทันที: ขีดฆ่า + คืนสต็อกในเครื่อง แล้วบันทึกเบื้องหลัง
+      const tag = String(w.code || '').split('::')[1] || '', p = wdProd(w.key);
+      if (p && !isParts(p)) { const x = /^x[\d.]+$/.test(tag) ? Number(tag.slice(1)) : 1; [p, prodBy(w.key)].forEach((o) => { if (o && o.stock !== '' && o.stock != null) o.stock = r2(nm(o.stock) + x * nm(w.qty)); }); }
+      w.del = true; w.delBy = who.name; toast('ลบรายการเบิกแล้ว · คืนสต็อกแล้ว'); drawWdGrid(); drawWdCart();
+      bgRun('การลบรายการเบิก', () => call('withdrawDelete', w.row, w.id, who.name, who.pin || '', devTok(), '').then((r) => {
+        wdApplyStocks(r); const left = (W.data.list || []).filter((x) => x.pend); W.data.list = left.concat(r.today.list); wdSnap();
+        if (S.view === 'wd') { drawWdGrid(); drawWdCart(); }
+      })); });
   },
   trpick: (d) => { const T = traceState(); T.key = d.n; T.q = ''; T.res = null; traceGo(); },
   trgo: () => traceGo(),
