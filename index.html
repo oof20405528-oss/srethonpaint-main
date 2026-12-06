@@ -502,6 +502,7 @@ main{padding:16px 20px 32px;width:100%}
 .bomain{flex:999 1 640px;display:flex;flex-direction:column;gap:14px}
 .bo{align-items:stretch}
 #bgst{position:fixed;top:72px;right:12px;z-index:45;display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:min(440px,92vw)}
+@media (min-width:901px){body.vsell #bgst{top:auto;right:auto;bottom:14px;left:14px;align-items:flex-start;flex-direction:column-reverse}}
 .bgp{background:#15171c;color:#fff;padding:8px 12px;border-radius:10px;font-size:14px;box-shadow:0 6px 20px #0003}.bgp.ok{background:#1f7a4d}.bgp.err{background:#fdecec;color:#7a1d16;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #f1b5b0}
 .ptcard{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .ptscroll{flex:1 1 auto;min-height:0;overflow:auto}
@@ -5636,8 +5637,8 @@ const ACT = {
     needWho('ลบบิล ' + fm(t.net), 'del').then((w) => {
       if (!w) return;
       const items = t.lines.map((l) => (l.p ? l.p.name : l.name || '') + ' ×' + fq(l.qty) + ' = ' + fq(l.price * l.qty)).join(', ');
-      if (el) el.disabled = true;
-      dwLog({ type: 'ลบบิล', staff: w.name, pin: w.pin || '', amount: t.net, detail: (cust() ? 'ลูกค้า ' + cust().name + ' · ' : '') + items }).then(go).catch((e) => { if (el) el.disabled = false; fail(e); });
+      const ev = { type: 'ลบบิล', staff: w.name, pin: w.pin || '', amount: t.net, detail: (cust() ? 'ลูกค้า ' + cust().name + ' · ' : '') + items };
+      go(); bgRun('การลบบิล', () => dwLog(ev)); // ลบออกก่อน บันทึกตามหลัง (สถานะขึ้นมุมซ้ายล่าง)
     });
   },
   bmquote: () => { S.menuOpen = false; drawCart(); const t = totals(); if (t.lines.some((l) => !(l.price > 0))) { toast('มีสินค้าที่ยังไม่มีราคา', true); return; } quoteModal(quoteObj()); },
@@ -5677,7 +5678,7 @@ const ACT = {
   inc: (d) => { const l = S.cart[Number(d.n)]; if (!l) return; if (l.type === 'p') { const p = prodBy(l.key); if (strict() && p && !p.sub && p.stock !== '' && cartQty(l.key) + 1 > p.stock) { toast(p.name + ' เหลือในสต็อก ' + fq(p.stock), true); return; } } l.qty++; drawCart(); drawGrid(); },
   opadd: (d) => { const p = prodBy(d.k), price = nm($('#op_price').value), qty = nm($('#op_qty').value); if (!(price > 0)) { toast('ใส่ราคาก่อน', true); return; } if (!(qty > 0)) { toast('จำนวนไม่ถูกต้อง', true); return; } S.cart.push({ type: 'p', key: d.k, qty: qty, price: price }); closeModal(); drawGrid(); drawCart(); },
   rmline: (d) => { const i = Number(d.n), l = S.cart[i]; if (!l) return; SW.open = null; if (S.qd || S.pad) { S.qd = null; S.pad = null; closeModal(); }
-    if (dw().on && !d.ok) { const ln = totals().lines[i]; needWho('ลบสินค้าออกจากบิล', 'del').then((w) => { if (!w) return; const ev = { type: 'ลบสินค้า', staff: w.name, pin: w.pin || '', amount: ln ? ln.price * ln.qty : 0, detail: ln ? (ln.p ? ln.p.name : ln.name || '') + ' ×' + fq(ln.qty) : '' }; ACT.rmline({ n: d.n, ok: 1 }); bgRun('บันทึกการลบสินค้า', () => dwLog(ev)); }); return; }
+    if (dw().on && !d.ok) { const ln = totals().lines[i]; needWho('ลบสินค้าออกจากบิล', 'del').then((w) => { if (!w) return; const ev = { type: 'ลบสินค้า', staff: w.name, pin: w.pin || '', amount: ln ? ln.price * ln.qty : 0, detail: ln ? (ln.p ? ln.p.name : ln.name || '') + ' ×' + fq(ln.qty) : '' }; ACT.rmline({ n: d.n, ok: 1 }); bgRun('การลบสินค้า', () => dwLog(ev)); }); return; }
     S.cart.splice(i, 1); const p = l.type === 'p' ? prodBy(l.key) : null; toast('ลบ ' + (p ? p.name : l.name || 'รายการ') + ' ออกจากบิลแล้ว'); drawCart(); drawGrid(); },
   dec: (d) => { const i = Number(d.n), l = S.cart[i]; if (!l) return; l.qty--; if (l.qty <= 0) S.cart.splice(i, 1); drawCart(); drawGrid(); },
   disctoggle: (d) => {
