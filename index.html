@@ -4972,11 +4972,22 @@ function speedCard() {
 const SET_EXTRA = { 'ชื่อเครื่องพิมพ์': 'จดไว้ว่าใช้เครื่องไหน เช่น Xprinter XP-Q80', 'IP เครื่องพิมพ์': 'เช่น 192.168.1.200 ใช้ตอนเพิ่มเครื่องพิมพ์ใน Windows (ดูขั้นตอนด้านล่าง)' };
 const SET_LABEL = { 'คำอธิบายร้าน': 'รายละเอียดเพิ่มเติม', 'ข้อความท้ายใบเสร็จ': 'ข้อความท้ายบิล' };
 const SET_DESC = { 'AI model': 'เว้นว่างไว้ = ให้ระบบเลือกเอง (สแกนใบส่งของ/สต็อกใช้ตัวเบาที่โควตาเยอะ · โปรโมชั่นใช้ตัวเก่งก่อน) ใส่ชื่อโมเดลเฉพาะตอนอยากบังคับใช้ตัวนั้นก่อน', 'ชื่อร้าน': 'บรรทัดแรกบนหัวบิล (ตัวหนา)', 'ที่อยู่': 'บรรทัดที่ 2 ใส่ลูกน้ำได้ตามต้องการ เช่น 626/1 ต.นครสวรรค์ตก, เมือง, นครสวรรค์, 60000', 'เบอร์โทร': 'บรรทัดที่ 3 พิมพ์เป็น "โทร ..."', 'คำอธิบายร้าน': 'บรรทัดที่ 4 เช่น จำหน่ายอุปกรณ์ทำสีรถยนต์ ผสมสี อัดสเปรย์ (ใช้ในใบเสร็จและใบวางบิล)', 'ข้อความท้ายใบเสร็จ': 'พิมพ์ท้ายบิล เหนือวันเวลาและเลขที่บิล' };
+const APP_VER = '2026-12-07d'; /* ต้องตรงกับ APP_VER_ ใน Code.gs */
+const SET_NEW = [['ระยะตัดท้ายบิล (มม.)', 8, 'ดันกระดาษเพิ่มก่อนตัด (เฉพาะพิมพ์ผ่านตัวช่วยพิมพ์ QZ Tray) · น้อย = ตัดชิดข้อความ']];
+/** แถบเวอร์ชัน: หน้าเว็บกับเซิร์ฟเวอร์ต้องเป็นตัวเดียวกัน ไม่ตรง = ยังอัปไม่ครบ */
+function verBar() {
+  const sv = S.bo.srvVer, web = APP_VER, ok = sv === web;
+  const where = window.SRT_API ? 'GitHub (index.html)' : 'Apps Script (Index)';
+  return '<div id="verbar" class="' + (sv === undefined ? 'mute' : ok ? 'okbox' : 'warnbox') + '" style="margin-top:12px;font-size:13px">เวอร์ชันหน้าเว็บ <b>' + web + '</b> (จาก ' + where + ') · เซิร์ฟเวอร์ (Code.gs) <b>' + (sv === undefined ? 'กำลังเช็ก…' : esc(sv || 'เก่ากว่า 2026-12-07')) + '</b>' +
+    (sv === undefined || ok ? (ok ? ' ✓ ตรงกัน' : '') : '<br><b style="color:#b42318">ไม่ตรงกัน</b> · ตัวที่เลขน้อยกว่ายังเป็นไฟล์เก่า: ' + (String(sv || '') < web ? 'วาง Code.gs ใหม่ใน Apps Script แล้วกด Deploy → Manage deployments → ✏️ → New version' : 'อัป index.html ใหม่ (' + where + ') แล้วปิดเปิดแอปใหม่')) + '</div>';
+}
+function loadSrvVer() { if (S.bo.srvVer !== undefined) return; call('appVer').then((v) => { S.bo.srvVer = String(v || ''); }, () => { S.bo.srvVer = ''; }).then(() => { const el = $('#verbar'); if (el) el.outerHTML = verBar(); }); }
 const isBoolSet = (v) => v === true || v === false || /^(TRUE|FALSE)$/i.test(String(v));
 function boSettings() {
   call('boSettings', S.pin).then((l) => {
     l = l.filter((x) => PT_KEYS.indexOf(x.key) < 0);
     Object.keys(SET_EXTRA).forEach((k) => { if (!l.some((x) => x.key === k)) l.push({ key: k, value: '', desc: SET_EXTRA[k] }); });
+    SET_NEW.forEach((d) => { if (!l.some((x) => x.key === d[0])) l.push({ key: d[0], value: d[1], desc: d[2] }); }); /* ตัวเลือกใหม่: ขึ้นเสมอแม้ชีต/เซิร์ฟเวอร์ยังเก่า */
     ['ชื่อร้าน', 'ที่อยู่', 'เบอร์โทร', 'คำอธิบายร้าน', 'ข้อความท้ายใบเสร็จ', 'บัญชีธนาคาร', 'หัวข้อใบวางบิล', 'เลขประจำตัวผู้เสียภาษี'].forEach((k) => { if (!l.some((x) => x.key === k)) l.push({ key: k, value: '', desc: SET_DESC[k] || '' }); });
     S.bo.set = l; S.bo.setv = {}; l.forEach((x) => { S.bo.setv[x.key] = isBoolSet(x.value) ? bool(x.value) : x.value; });
     S.bo.setDirty = false;
@@ -5017,7 +5028,8 @@ function drawSettings() {
     '<div class="setwrap"><nav class="setnav">' + secs.map((s) => '<button class="' + (s.id === cur.id ? 'on' : '') + '" data-a="setsec" data-n="' + s.id + '"><span aria-hidden="true">' + s.icon + '</span>' + esc(s.name) + '</button>').join('') + '</nav>' +
     '<div class="setmain">' + (cur.id === 'staff' ? '<section class="card setcard"><h3>พนักงานและสิทธิ์</h3><div class="mute">เพิ่มพนักงาน ตั้งสิทธิ์ และเปิดระบบกะ ได้ที่หน้า "พนักงาน"</div><button class="btn2" data-a="bopage" data-n="พนักงาน">ไปหน้าพนักงาน →</button></section>' : '') + '<section class="card setcard"><h3>' + esc(cur.id === 'staff' ? 'รหัสเจ้าของร้าน' : cur.name) + '</h3>' + rows.map(setRow).join('') +
     (cur.id === 'printer' ? '<div class="setbtns"><button class="btn2" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" data-a="bmdrawer">ทดสอบเปิดลิ้นชัก</button></div>' : '') + '</section>' +
-    (cur.id === 'printer' ? printerGuide() : '') + (cur.id === 'data' ? dataCard() : '') + (cur.id === 'speed' ? speedCard() : '') + (cur.id === 'notify' ? notifyCard() : '') + (cur.id === 'img' ? '<div id="imgsec">' + imgSecHtml() + '</div>' : '') + (cur.id === 'shop' ? '<section class="card setcard"><h3>ตัวอย่างใบเสร็จ</h3><div class="mute" style="font-size:13px">อัปเดตตามที่พิมพ์ (ยังต้องกดบันทึก)</div><div id="rcprev" style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;align-self:flex-start">' + rcPreview() + '</div></section>' : '') + '</div></div>');
+    (cur.id === 'printer' ? verBar() + printerGuide() : '') + (cur.id === 'data' ? dataCard() : '') + (cur.id === 'speed' ? speedCard() : '') + (cur.id === 'notify' ? notifyCard() : '') + (cur.id === 'img' ? '<div id="imgsec">' + imgSecHtml() + '</div>' : '') + (cur.id === 'shop' ? '<section class="card setcard"><h3>ตัวอย่างใบเสร็จ</h3><div class="mute" style="font-size:13px">อัปเดตตามที่พิมพ์ (ยังต้องกดบันทึก)</div><div id="rcprev" style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;align-self:flex-start">' + rcPreview() + '</div></section>' : '') + '</div></div>');
+  if (cur.id === 'printer') loadSrvVer();
   if (cur.id === 'img') { imgSecLoad(); imgPrev(); }
   if (cur.id === 'data' || cur.id === 'speed' || cur.id === 'img') { const c = document.querySelector('.setmain > .setcard'); if (c && !c.querySelector('.setrow, .tbl, .btn')) c.remove(); }
 }
