@@ -2813,7 +2813,7 @@ function drawPmode() {
   b.title = PH.err || b.textContent.replace(/^\S+\s/, '');
 }
 function openPset(st) {
-  if (QZ.st === 'on' && !QZ.printers) qzLoadPrinters().then(qzRefreshCard).catch(() => {});
+  if (!isMob() && !QZ.conn && (QZ.st !== 'on' || !QZ.printers) && (QZ.st === 'on' || LS.get('qzSeen', false) || LS.get('qzPrinter', ''))) qzLoadPrinters().then(qzRefreshCard).catch(() => {}); /* เปิดหน้านี้ → เชื่อมให้เองถ้าเคยเชื่อมแล้ว */
   const m = pMode();
   openModal('<div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">การพิมพ์ของเครื่องนี้</h2><button class="qbtn" data-a="close" aria-label="ปิด">✕</button></div>' +
     '<div class="mute" style="font-size:13px">ตั้งแยกแต่ละเครื่อง (คอม มือถือ แท็บเล็ต) ไม่กระทบเครื่องอื่น</div>' +
@@ -2852,7 +2852,8 @@ function qzConnect() {
   if (QZ.conn) return QZ.conn;
   QZ.conn = qzLib().then(() => qz.websocket.connect({ retries: 0 })).then(() => {
     QZ.conn = null; QZ.st = 'on'; QZ.err = '';
-    try { qz.websocket.setClosedCallbacks(() => { QZ.st = 'off'; }); } catch (e) { /* */ }
+    LS.set('qzSeen', true);
+    try { qz.websocket.setClosedCallbacks(() => { QZ.st = 'off'; QZ.printers = null; clearTimeout(QZ.retry); QZ.retry = setTimeout(qzAuto, 5000); }); } catch (e) { /* */ }
   }, (e) => { QZ.conn = null; QZ.st = 'off'; QZ.err = /establish|connect|closed/i.test(qzMsg(e)) ? 'ยังไม่ได้เปิด QZ Tray ในเครื่องนี้' : qzMsg(e); throw new Error(QZ.err); });
   return QZ.conn;
 }
@@ -2904,7 +2905,7 @@ function qzCard(m) {
   if (isMob() || m === 'send') return '';
   const on = QZ.st === 'on', pr = LS.get('qzPrinter', ''), use = LS.get('qzUse', true) !== false;
   return '<div class="kiosk" id="qzcard"><b style="font-size:16px">ตัวช่วยพิมพ์ (QZ Tray) · พิมพ์ทันที + เปิดลิ้นชักไม่มีกระดาษ</b>' +
-    '<div class="' + (on ? 'okbox' : 'warnbox') + '" style="margin-top:8px">' + (on ? 'เชื่อมตัวช่วยพิมพ์แล้ว ✓' + (pr ? ' · เครื่องพิมพ์: <b>' + esc(pr) + '</b>' + (use ? '' : ' (ปิดใช้อยู่)') : ' · เลือกเครื่องพิมพ์ด้านล่าง') : 'ยังไม่ได้เชื่อม' + (QZ.err ? ' · ' + esc(QZ.err) : '')) + '</div>' +
+    '<div class="' + (on ? 'okbox' : 'warnbox') + '" style="margin-top:8px">' + (on ? 'เชื่อมตัวช่วยพิมพ์แล้ว ✓' + (pr ? ' · เครื่องพิมพ์: <b>' + esc(pr) + '</b>' + (use ? '' : ' (ปิดใช้อยู่)') : ' · เลือกเครื่องพิมพ์ด้านล่าง') : QZ.conn ? 'กำลังเชื่อมตัวช่วยพิมพ์…' : 'ยังไม่ได้เชื่อม' + (QZ.err ? ' · ' + esc(QZ.err) : '') + (LS.get('qzSeen', false) ? ' · ระบบจะลองเชื่อมใหม่เองทุก 10 วินาที' : '')) + '</div>' +
     (on ? '' : '<ol class="steps" style="margin:6px 0;padding-left:20px;font-size:14px;line-height:1.6">' +
       '<li><button class="btn2" style="padding:4px 10px" data-a="qzget">ดาวน์โหลด QZ Tray (104 MB)</button> → รอโหลดเสร็จ → ดับเบิลคลิกไฟล์ → Next → Install (Windows ถาม กด Yes)<div class="mute" style="font-size:12px">โหลดไม่ได้? <a href="https://qz.io/download/" target="_blank" rel="noopener">เปิดหน้าดาวน์โหลดทางการ</a></div></li>' +
       '<li><button class="btn" style="padding:6px 12px" data-a="qzcert">ดาวน์โหลดไฟล์ยืนยันร้าน (SritonPOS-QZ.bat)</button> → ดับเบิลคลิก → กด Yes (ทำครั้งเดียว QZ Tray จะได้ไม่ถามทุกครั้ง)</li>' +
@@ -6683,7 +6684,12 @@ window.addEventListener('beforeunload', (e) => { if (S.cart.length || pendList()
 if (START_VIEW === 'bo') document.querySelectorAll('#tabs button').forEach((b) => { if (b.dataset.v !== 'bo') { b.hidden = true; b.style.display = 'none'; } });
 bootFast();
 hostStart();
-if (!isMob() && LS.get('qzPrinter', '')) setTimeout(() => { qzConnect().then(() => { if (!QZ.printers) qzLoadPrinters().catch(() => {}); }).catch(() => {}); }, 1500);
+/* เชื่อมตัวช่วยพิมพ์เองอัตโนมัติ (เครื่องที่เคยเชื่อมแล้ว) · เปิดคอมใหม่ QZ Tray อาจเปิดช้ากว่าหน้าขาย → ลองใหม่ทุก 10 วินาทีจนกว่าจะเชื่อมได้ */
+function qzAuto() {
+  if (isMob() || !(LS.get('qzSeen', false) || LS.get('qzPrinter', '')) || QZ.st === 'on') return;
+  qzLoadPrinters().then(() => qzRefreshCard(), () => { clearTimeout(QZ.retry); QZ.retry = setTimeout(qzAuto, 10000); });
+}
+setTimeout(qzAuto, 1000);
 })();
 // บอกแอปบนมือถือ (PWA) ว่าระบบร้านเปิดสำเร็จ
 try { if (window.top !== window) window.top.postMessage({ srt: 'ready' }, '*'); } catch (e) {}
