@@ -2867,6 +2867,13 @@ function qzKick() {
   if (!qzUse()) { toast('เปิดลิ้นชักต้องใช้ตัวช่วยพิมพ์ (QZ Tray) · ตั้งที่ ⋮ → การพิมพ์ของเครื่องนี้', true); return Promise.resolve(); }
   return qzRaw('\x1B\x40' + ESC_DRAWER).catch((e) => toast('เปิดลิ้นชักไม่ได้: ' + qzMsg(e), true));
 }
+/** ระยะตัดท้ายบิล (หลังบ้าน → เครื่องพิมพ์และใบเสร็จ) → ESC J n (1 มม. = 8 จุด) แล้วเครื่องดันถึงใบมีดเองอีกที */
+function qzFeed() {
+  const v = D.settings['ระยะตัดท้ายบิล (มม.)'], mm = Math.max(0, Math.min(60, v === undefined || v === '' ? 8 : nm(v)));
+  let n = Math.round(mm * 8), out = '';
+  while (n > 0) { const k = Math.min(255, n); out += '\x1B\x4A' + String.fromCharCode(k); n -= k; }
+  return out;
+}
 const qzDots = () => (rcWidth() === '48mm' ? 384 : 576); /* ความกว้างหัวพิมพ์ (จุด) 58 มม. / 80 มม. */
 /** ใบเสร็จ HTML → รูป → คำสั่ง ESC/POS (GS v 0) + ตัดกระดาษ (+ เปิดลิ้นชักถ้าเป็นบิลเงินสด) */
 function qzPrintHtml(html) {
@@ -2880,7 +2887,7 @@ function qzPrintHtml(html) {
     const el = box.querySelector('.rc') || box;
     el.style.paddingRight = '0'; /* พิมพ์ตรงผ่าน QZ ใช้หน้ากว้างเต็ม 72 มม. ไม่ต้องเว้นขอบขวา (ที่เว้นไว้กันตัวเลขโดนตัดตอนพิมพ์ผ่านหน้าต่าง) */
     return html2canvas(el, { scale: qzDots() / el.offsetWidth, backgroundColor: '#ffffff', logging: false, useCORS: true })
-      .then((cv) => { box.remove(); return qzRaw('\x1B\x40' + (cash ? ESC_DRAWER : '') + escposImage(cv) + '\x1B\x64\x02' + '\x1D\x56\x42\x00'); },
+      .then((cv) => { box.remove(); return qzRaw('\x1B\x40' + (cash ? ESC_DRAWER : '') + escposImage(cv) + qzFeed() + '\x1D\x56\x42\x00'); },
         (e) => { box.remove(); throw e; });
   });
 }
@@ -4885,7 +4892,7 @@ function drawReport() {
 /* --- ตั้งค่า --- */
 const SET_SECTIONS = [
   { id: 'shop', name: 'ข้อมูลร้าน', icon: '🏪', keys: ['ชื่อร้าน', 'ที่อยู่', 'เบอร์โทร', 'คำอธิบายร้าน', 'ข้อความท้ายใบเสร็จ', 'บัญชีธนาคาร', 'หัวข้อใบวางบิล', 'เลขประจำตัวผู้เสียภาษี', 'ราคารวม VAT 7% แล้ว'] },
-  { id: 'printer', name: 'เครื่องพิมพ์และใบเสร็จ', icon: '🖨', keys: ['ชื่อเครื่องพิมพ์', 'IP เครื่องพิมพ์', 'ความกว้างกระดาษ (มม.)', 'พิมพ์ใบเสร็จอัตโนมัติ', 'พิมพ์ 2 ใบสำหรับบิลเครดิต'] },
+  { id: 'printer', name: 'เครื่องพิมพ์และใบเสร็จ', icon: '🖨', keys: ['ชื่อเครื่องพิมพ์', 'IP เครื่องพิมพ์', 'ความกว้างกระดาษ (มม.)', 'ระยะตัดท้ายบิล (มม.)', 'พิมพ์ใบเสร็จอัตโนมัติ', 'พิมพ์ 2 ใบสำหรับบิลเครดิต'] },
   { id: 'sale', name: 'การขายและสต็อก', icon: '🧾', keys: ['ห้ามขายเกินสต็อก', 'เครดิตอู่ตั้งต้น (วัน)', 'เงินทอนตั้งต้นต่อวัน'] },
   { id: 'mix', name: 'สีผสม', icon: '🎨', keys: ['ลิงก์ไฟล์ colour', 'ชื่อแท็บในไฟล์ colour', 'ไฟล์ colour อ่านตั้งแต่แถว', 'ไฟล์ colour อ่านถึงแถว', 'ส่วนลดสีผสมสำหรับราคาส่ง (%)'] },
   { id: 'staff', name: 'รหัสเจ้าของร้าน', icon: '🔒', keys: ['รหัสเจ้าของร้าน (PIN)'] },
