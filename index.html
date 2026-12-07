@@ -2766,7 +2766,8 @@ function printHere(html, mode) {
   return new Promise((done) => {
   const p = $('#print');
   const tail = mode !== 'a4' && /class="rc/.test(html) ? nm(LS.get('rcTail', 0)) : 0; /* เว้นท้ายใบเสร็จก่อนตัด (แทน Feed after ของไดรเวอร์) */
-  p.innerHTML = html + (tail > 0 ? '<div style="height:' + tail + 'mm"></div>' : '');
+  /* จุดเล็ก ๆ ที่ปลาย: กันไดรเวอร์ (Paper Saving = Both) ตัดที่ว่างท้ายทิ้ง */
+  p.innerHTML = html + (tail > 0 ? '<div style="height:' + tail + 'mm;position:relative"><i style="position:absolute;left:0;bottom:0;width:1px;height:1px;background:#000"></i></div>' : '');
   $('#pagestyle').textContent = mode === 'a4' ? '@page{size:A4;margin:12mm}' : '@page{margin:0}';
   const go = () => setTimeout(() => { try { window.print(); } catch (e) { toast('สั่งพิมพ์ไม่ได้: ' + e.message, true); } setTimeout(done, 400); }, 80);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
@@ -2823,7 +2824,7 @@ function drawerCard(m) {
   if (isMob() || m === 'send') return '';
   return '<div class="kiosk"><b style="font-size:16px">เปิดลิ้นชักโดยไม่มีกระดาษออก</b>' +
     '<ol class="steps" style="margin:6px 0;padding-left:20px;font-size:14px;line-height:1.6">' +
-      '<li>ไดรเวอร์ Xprinter (Printing preferences → Printer Settings): <b>Feed paper after print = None</b> และ <b>Paper Saving = Top</b> (หรือ None) · Cash Drawer = Push out the Cashbox #1 before printing</li>' +
+      '<li>ไดรเวอร์ Xprinter (Printing preferences → Printer Settings): <b>Feed paper after print = None</b> · Paper Saving = Both (ไม่ต้องเปลี่ยน) · Cash Drawer = Push out the Cashbox #1 before printing</li>' +
       '<li>ใส่ระยะเว้นท้ายใบเสร็จด้านล่างเป็น <b>20</b> มม. (เท่ากับที่ไดรเวอร์เคยดันกระดาษ) ใบเสร็จจะตัดที่เดิม</li></ol>' +
     '<label class="lab">เว้นท้ายใบเสร็จก่อนตัด (มม.) · 0 = ไม่เว้น<input class="inp" data-i="rctail" inputmode="decimal" value="' + esc(String(LS.get('rcTail', 0) || 0)) + '"></label>' +
     '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn2" style="flex:1" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" style="flex:1" data-a="kicktest">ทดสอบเปิดลิ้นชัก</button></div></div>';
