@@ -2860,9 +2860,10 @@ function qzLocalKey() {
   return QZ.lkey;
 }
 function qzSignAny(t) {
+  const t0 = performance.now();
   return qzLocalKey().then((k) => k
     ? crypto.subtle.sign('RSASSA-PKCS1-v1_5', k, new TextEncoder().encode(t)).then((sig) => { let b = ''; new Uint8Array(sig).forEach((x) => { b += String.fromCharCode(x); }); return btoa(b); })
-    : call('qzSign', t));
+    : call('qzSign', t)).then((x) => { QZ.signMs = (QZ.signMs || 0) + performance.now() - t0; return x; });
 }
 function qzKeyInstall(pin) {
   return call('qzKeyExport', pin).then((pem) => {
@@ -2904,7 +2905,9 @@ const qzDots = () => (rcWidth() === '48mm' ? 384 : 576); /* ความกว�
 function qzPrintHtml(html) {
   const cash = /data-qzcash/.test(html);
   if (!QZ.h2c) QZ.h2c = (window.html2canvas ? Promise.resolve() : loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js')).catch((e) => { QZ.h2c = null; throw e; });
+  const T = { t0: performance.now() }; QZ.signMs = 0;
   return Promise.all([qzConnect(), QZ.h2c, document.fonts ? document.fonts.ready : null]).then(() => {
+    T.conn = performance.now();
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff;color:#000;padding:0';
     box.innerHTML = html.replace(/<i data-qzcash[^>]*><\/i>/g, '');
@@ -2912,9 +2915,23 @@ function qzPrintHtml(html) {
     const el = box.querySelector('.rc') || box;
     el.style.paddingRight = '0'; /* พิมพ์ตรงผ่าน QZ ใช้หน้ากว้างเต็ม 72 มม. ไม่ต้องเว้นขอบขวา (ที่เว้นไว้กันตัวเลขโดนตัดตอนพิมพ์ผ่านหน้าต่าง) */
     return html2canvas(el, { scale: qzDots() / el.offsetWidth, backgroundColor: '#ffffff', logging: false, useCORS: true })
-      .then((cv) => { box.remove(); return qzRaw('\x1B\x40' + (cash ? ESC_DRAWER : '') + escposImage(cv) + qzFeed() + '\x1D\x56\x42\x00'); },
-        (e) => { box.remove(); throw e; });
+      .then((cv) => { box.remove(); const data = '\x1B\x40' + (cash ? ESC_DRAWER : '') + escposImage(cv) + qzFeed() + '\x1D\x56\x42\x00'; T.img = performance.now(); return qzRaw(data); },
+        (e) => { box.remove(); throw e; })
+      .then((x) => { qzTime(T); return x; });
   });
+}
+/** จับเวลาแต่ละช่วงของการพิมพ์ (โชว์ใน การพิมพ์ของเครื่องนี้) · หาว่าใบแรกหลังว่างนานช้าตรงไหน */
+function qzTime(T) {
+  const end = performance.now(), prev = QZ.lastAt || 0, now = Date.now();
+  const r = { at: now, idle: prev ? Math.round((now - prev) / 60000) : null, conn: T.conn - T.t0, img: T.img - T.conn, sign: QZ.signMs || 0, send: end - T.img - (QZ.signMs || 0), total: end - T.t0 };
+  QZ.lastAt = now; QZ.times = [r].concat(QZ.times || []).slice(0, 5);
+  const el = $('#qztimes'); if (el) el.innerHTML = qzTimesHtml();
+}
+function qzTimesHtml() {
+  const l = QZ.times || []; if (!l.length) return '';
+  const s = (ms) => (ms / 1000).toFixed(ms < 1000 ? 2 : 1) + ' วิ';
+  return '<div style="font-size:12px;margin-top:8px"><b>เวลาพิมพ์ล่าสุด</b> (เชื่อม · เตรียมรูป · เซ็น · ส่งเข้าเครื่องพิมพ์)' + l.map((r) =>
+    '<div class="mono" style="margin-top:2px">' + new Date(r.at).toTimeString().slice(0, 5) + ' รวม <b>' + s(r.total) + '</b> = ' + s(r.conn) + ' · ' + s(r.img) + ' · ' + s(r.sign) + ' · ' + s(r.send) + (r.idle != null ? ' <span class="mute">(ว่างมา ' + r.idle + ' นาที)</span>' : ' <span class="mute">(ใบแรก)</span>') + '</div>').join('') + '</div>';
 }
 function escposImage(cv) {
   const W = qzDots(), H = Math.max(1, Math.round(cv.height * W / cv.width));
@@ -2945,7 +2962,7 @@ function qzCard(m) {
       '<li>กด <b>เชื่อมต่อ</b> ด้านล่าง ถ้า QZ Tray ถามอนุญาต ติ๊ก <b>Remember this decision</b> แล้วกด <b>Allow</b></li></ol>') +
     (on ? '<label class="lab">เครื่องพิมพ์ใบเสร็จ<select class="inp" data-c="qzprinter"><option value="">— เลือกเครื่องพิมพ์ —</option>' + (QZ.printers || (pr ? [pr] : [])).map((x) => '<option' + (x === pr ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px"><input type="checkbox" data-c="qzuse"' + (use ? ' checked' : '') + '> ใช้ตัวช่วยพิมพ์กับใบเสร็จและลิ้นชัก</label>' : '') +
-    (on ? '<div id="qzfast" style="margin-top:10px">' + qzFastHtml() + '</div>' : '') +
+    (on ? '<div id="qzfast" style="margin-top:10px">' + qzFastHtml() + '</div><div id="qztimes">' + qzTimesHtml() + '</div>' : '') +
     '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (on ? '' : '<button class="btn" style="flex:1" data-a="qzconnect">เชื่อมต่อ</button>') +
       '<button class="btn2" style="flex:1" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" style="flex:1" data-a="kicktest">ทดสอบเปิดลิ้นชัก</button></div>' +
     (on ? '<div style="margin-top:8px;font-size:13px"><b>QZ Tray ยังถามอนุญาตทุกครั้ง?</b><br><button class="btn" style="width:100%;margin:6px 0" data-a="qzcert">ดาวน์โหลดไฟล์ยืนยันร้าน (SritonPOS-QZ.bat)</button>ดับเบิลคลิกไฟล์ → กด Yes → รอหน้าต่างดำปิดเอง</div>' : '') +
@@ -6741,6 +6758,7 @@ if (START_VIEW === 'bo') document.querySelectorAll('#tabs button').forEach((b) =
 bootFast();
 hostStart();
 /* เชื่อมตัวช่วยพิมพ์เองอัตโนมัติ (เครื่องที่เคยเชื่อมแล้ว) · เปิดคอมใหม่ QZ Tray อาจเปิดช้ากว่าหน้าขาย → ลองใหม่ทุก 10 วินาทีจนกว่าจะเชื่อมได้ */
+setInterval(() => { if (QZ.st === 'on' && qzUse() && window.qz && qz.websocket.isActive()) qz.printers.find(LS.get('qzPrinter', '')).catch(() => {}); }, 60000); /* ปลุก QZ Tray ไว้ ไม่ให้ Windows พักจนใบแรกช้า (ไม่ส่งอะไรเข้าเครื่องพิมพ์) */
 function qzAuto() {
   if (!isMob() && (LS.get('qzSeen', false) || LS.get('qzPrinter', '')) && !QZ.h2c && !window.html2canvas) { QZ.h2c = loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js').catch((e) => { QZ.h2c = null; throw e; }); QZ.h2c.catch(() => {}); qzLocalKey(); } /* โหลดตัวแปลงรูป + กุญแจไว้ก่อน บิลแรกจะได้ไม่ช้า */
   if (isMob() || !(LS.get('qzSeen', false) || LS.get('qzPrinter', '')) || QZ.st === 'on') return;
