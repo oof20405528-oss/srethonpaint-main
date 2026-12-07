@@ -2765,7 +2765,8 @@ function sendPrint(html, mode) {
 function printHere(html, mode) {
   return new Promise((done) => {
   const p = $('#print');
-  p.innerHTML = html;
+  const tail = mode !== 'a4' && /class="rc/.test(html) ? nm(LS.get('rcTail', 0)) : 0; /* เว้นท้ายใบเสร็จก่อนตัด (แทน Feed after ของไดรเวอร์) */
+  p.innerHTML = html + (tail > 0 ? '<div style="height:' + tail + 'mm"></div>' : '');
   $('#pagestyle').textContent = mode === 'a4' ? '@page{size:A4;margin:12mm}' : '@page{margin:0}';
   const go = () => setTimeout(() => { try { window.print(); } catch (e) { toast('สั่งพิมพ์ไม่ได้: ' + e.message, true); } setTimeout(done, 400); }, 80);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
@@ -2813,11 +2814,20 @@ function openPset(st) {
     '<label class="lab">ชื่อเครื่องนี้ (แสดงตอนส่งงาน)<input class="inp" data-i="devname" value="' + esc(LS.get('deviceName', '')) + '" placeholder="' + esc(devName()) + '"></label>' +
     (m === 'send' ? '<div class="' + (st && st.hostAgo != null && st.hostAgo <= 60 ? 'okbox' : 'warnbox') + '">' + (!st ? 'กำลังเช็กคอมหน้าร้าน…' : st.hostAgo != null && st.hostAgo <= 60 ? 'คอมหน้าร้าน' + (st.host ? ' (' + esc(st.host) + ')' : '') + ' พร้อมรับงาน' : 'ยังไม่พบคอมหน้าร้านที่เปิดรับงานอยู่ ไปตั้งที่คอมว่า "เครื่องนี้คือคอมหน้าร้าน" แล้วเปิดหน้าขายค้างไว้') + '</div>' +
       '<button class="btn2" data-a="ptestsend">ส่งใบทดสอบไปพิมพ์</button>' : '') +
-    (m === 'host' ? '<div class="' + (PH.err ? 'warnbox' : 'okbox') + '">' + (PH.err ? 'รับงานไม่ได้: ' + esc(PH.err) : 'กำลังรับงานพิมพ์ ทุก 4 วินาที · พิมพ์ไปแล้ว ' + PH.done + ' งานตั้งแต่เปิดหน้านี้') + '</div><div class="mute" style="font-size:13px">ห้ามย่อหน้าต่างหรือปิดคอม ถ้าปิดไป งานที่ส่งมาจะรอในคิวและพิมพ์ตอนเปิดใหม่</div>' : '') + kioskCard(m));
+    (m === 'host' ? '<div class="' + (PH.err ? 'warnbox' : 'okbox') + '">' + (PH.err ? 'รับงานไม่ได้: ' + esc(PH.err) : 'กำลังรับงานพิมพ์ ทุก 4 วินาที · พิมพ์ไปแล้ว ' + PH.done + ' งานตั้งแต่เปิดหน้านี้') + '</div><div class="mute" style="font-size:13px">ห้ามย่อหน้าต่างหรือปิดคอม ถ้าปิดไป งานที่ส่งมาจะรอในคิวและพิมพ์ตอนเปิดใหม่</div>' : '') + drawerCard(m) + kioskCard(m));
   if (m === 'send' && !st) call('printStatus').then((r) => { if (!$('#modal').hidden && pMode() === 'send') openPset(r); }).catch(() => {});
 }
 /** คอม Windows: ไฟล์เปิดระบบที่ไม่ให้หน้าต่างพิมพ์ของ Chrome ขึ้น (--kiosk-printing)
  *  หน้าขายเปิดเป็น Chrome แยก (โปรไฟล์ของตัวเอง) ซึ่งจำเครื่องพิมพ์ที่เลือกครั้งล่าสุดไว้ → ไม่ต้องเปลี่ยนเครื่องพิมพ์หลักของ Windows */
+function drawerCard(m) {
+  if (isMob() || m === 'send') return '';
+  return '<div class="kiosk"><b style="font-size:16px">เปิดลิ้นชักโดยไม่มีกระดาษออก</b>' +
+    '<ol class="steps" style="margin:6px 0;padding-left:20px;font-size:14px;line-height:1.6">' +
+      '<li>ไดรเวอร์ Xprinter (Printing preferences → Printer Settings): <b>Feed paper after print = None</b> และ <b>Paper Saving = Top</b> (หรือ None) · Cash Drawer = Push out the Cashbox #1 before printing</li>' +
+      '<li>ใส่ระยะเว้นท้ายใบเสร็จด้านล่างเป็น <b>20</b> มม. (เท่ากับที่ไดรเวอร์เคยดันกระดาษ) ใบเสร็จจะตัดที่เดิม</li></ol>' +
+    '<label class="lab">เว้นท้ายใบเสร็จก่อนตัด (มม.) · 0 = ไม่เว้น<input class="inp" data-i="rctail" inputmode="decimal" value="' + esc(String(LS.get('rcTail', 0) || 0)) + '"></label>' +
+    '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn2" style="flex:1" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" style="flex:1" data-a="kicktest">ทดสอบเปิดลิ้นชัก</button></div></div>';
+}
 function kioskCard(m) {
   if (isMob() || m === 'send') return '';
   return '<div class="kiosk"><b style="font-size:16px">ไม่ให้หน้าต่างพิมพ์ขึ้น (พิมพ์ทันที)</b>' +
@@ -5266,7 +5276,8 @@ function txRedrawForm() { const f = $('#txform'), t = S.bo.txs.doc; if (f) f.inn
 
 /* --- ข้อมูลเก่า: ปริมาณบิล + ย้ายบิลเก่าไปไฟล์เก็บ --- */
 /** เปิดลิ้นชัก: สั่งพิมพ์หน้าว่างสั้น ๆ ไดรเวอร์เครื่องพิมพ์ (ตั้ง Cash drawer: open before printing) จะดันลิ้นชักออก */
-function kickDrawer() { doPrint('<div style="width:' + rcWidth() + ';height:2mm"></div>', 'rc'); }
+/** เปิดลิ้นชัก = ส่งงานพิมพ์ว่าง (สูง 1px) ให้ไดรเวอร์เปิดลิ้นชัก · ถ้าไดรเวอร์ตั้ง Feed after = None จะไม่มีกระดาษออก */
+function kickDrawer() { doPrint('<div style="width:' + rcWidth() + ';height:1px"></div>', 'rc'); }
 function wipeModal1() {
   const W = S.bo.wipe, w = W.info;
   const ck = (k, lab, sub) => '<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">' + ckBtn(W[k], 'wipeck', k, lab) + '<span><b>' + lab + '</b>' + (sub ? '<div class="mute" style="font-size:13px">' + sub + '</div>' : '') + '</span></label>';
@@ -5651,6 +5662,7 @@ const ACT = {
       '<h3 class="sh3">เงินเข้า / ออก / เปิดลิ้นชัก</h3><div class="heldlist" style="max-height:32vh">' + (r.moves.length ? r.moves.map((m) => '<div style="display:flex;gap:8px;font-size:14px;border-bottom:1px solid #eceef1;padding:6px 0"><span class="mono" style="white-space:nowrap">' + esc(m.date) + '</span><span style="flex:1">' + esc(MVLAB[m.type] || m.type) + ' · ' + esc(m.staff) + (m.reason ? ' · ' + esc(m.reason) : '') + '</span><b class="mono">' + (MVIN[m.type] ? '+' + fm(m.amount) : m.type === 'เบิกเงินออก' || m.type === 'ทอนจากยอดโอน' ? '−' + fm(m.amount) : m.amount ? fm(m.amount) : '') + '</b></div>').join('') : '<div class="mute">ยังไม่มี</div>') + '</div>');
     const box = $('#modal .box'); if (box) box.classList.add('ordbox'); }).catch(fail); },
   kioskbat: (d) => kioskBat(d && d.n),
+  kicktest: () => { kickDrawer(); toast('ส่งคำสั่งเปิดลิ้นชักแล้ว'); },
   pset: () => { S.menuOpen = false; if (S.view === 'sell') drawCart(); openPset(); },
   pmodeset: (d) => { LS.set('printMode', d.n); hostStart(); toast(PMODES[d.n]); openPset(); },
   ptestsend: () => sendPrint('<div class="rc" style="width:' + rcWidth() + '"><div class="c h">ทดสอบพิมพ์จาก ' + esc(devName()) + '</div><div class="c">' + new Date().toLocaleString('th-TH') + '</div><div class="c">ถ้าใบนี้ออก แปลว่าส่งพิมพ์จากมือถือได้แล้ว</div></div>', 'rc'),
@@ -6308,6 +6320,7 @@ const INP = {
   padval: (v) => { if (S.pad) { S.pad.val = v.replace(/[^\d.]/g, ''); updPad(); } },
   padbase: (v) => { if (S.pad) { S.pad.base = v; updPad(); } },
   padnote: (v) => { if (S.pad) S.pad.note = v; },
+  rctail: (v) => { const n = Math.max(0, Math.min(60, nm(v))); LS.set('rcTail', n); },
   qdqty: (v) => { if (S.qd) { S.qd.qty = v.replace(/[^\d.]/g, ''); updQd(); } },
   qdnote: (v) => { if (S.qd) S.qd.note = v; },
   ptq: (v) => { S.bo.ptq = v; drawPtList(); },
