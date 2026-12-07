@@ -2878,6 +2878,7 @@ function qzPrintHtml(html) {
     box.innerHTML = html.replace(/<i data-qzcash[^>]*><\/i>/g, '');
     document.body.appendChild(box);
     const el = box.querySelector('.rc') || box;
+    el.style.paddingRight = '0'; /* พิมพ์ตรงผ่าน QZ ใช้หน้ากว้างเต็ม 72 มม. ไม่ต้องเว้นขอบขวา (ที่เว้นไว้กันตัวเลขโดนตัดตอนพิมพ์ผ่านหน้าต่าง) */
     return html2canvas(el, { scale: qzDots() / el.offsetWidth, backgroundColor: '#ffffff', logging: false, useCORS: true })
       .then((cv) => { box.remove(); return qzRaw('\x1B\x40' + (cash ? ESC_DRAWER : '') + escposImage(cv) + '\x1B\x64\x02' + '\x1D\x56\x42\x00'); },
         (e) => { box.remove(); throw e; });
