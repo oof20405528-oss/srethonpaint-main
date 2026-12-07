@@ -2832,7 +2832,7 @@ function openPset(st) {
  * - ใบเสร็จ: วาดเป็นรูป → คำสั่งเครื่องพิมพ์ (ESC/POS) → พิมพ์ทันที ไม่มีหน้าต่างพิมพ์ · ตัดกระดาษเอง
  * - ลิ้นชัก: ส่งคำสั่ง ESC p อย่างเดียว ไม่มีกระดาษออก
  * - หน้าเว็บมีแค่ใบรับรอง (สาธารณะ) · ลายเซ็นขอจากเซิร์ฟเวอร์ (qzSign ใน Code.gs) กุญแจลับไม่อยู่ในหน้าเว็บ */
-const QZ_EXE = 'https://qz.io/download/'; /* หน้าดาวน์โหลดทางการ (เวอร์ชันล่าสุดเสมอ) */
+const QZ_EXE = 'https://github.com/qzind/tray/releases/download/v2.2.6/qz-tray-2.2.6-x86_64.exe'; /* ไฟล์ติดตั้งทางการ (Windows 64-bit, ~104 MB) · ถ้าใช้ไม่ได้ ใช้หน้า qz.io/download */
 const QZ_CERT = '-----BEGIN CERTIFICATE-----\nMIIDWzCCAkOgAwIBAgIUOkC99T+A1Nzi1U8JHPGmkdE4/AkwDQYJKoZIhvcNAQEL\nBQAwPTEYMBYGA1UEAwwPU3JpdG9uUGFpbnQgUE9TMRQwEgYDVQQKDAtTcml0b25Q\nYWludDELMAkGA1UEBhMCVEgwHhcNMjYxMjA3MDIzNDI1WhcNNDYxMjAyMDIzNDI1\nWjA9MRgwFgYDVQQDDA9Tcml0b25QYWludCBQT1MxFDASBgNVBAoMC1NyaXRvblBh\naW50MQswCQYDVQQGEwJUSDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB\nAKUV9DCSQIXjQiOwFwofMjKWfkSQWyfAU//ij5kK4kYJmar1sqIIAVNKRNrk+MqB\n/1Zbmc6Mjc0q1VMHu7SM468SGptUpGTZXNlBxgs70bWyH2fkTFTm75I3SsIuztFK\n13gWI6OGw3MvCYJ5kqs0djbr23Ve3M19ScTTIrXAfbxuyW8qwGLYp3kILDcVfAnA\n3t7zA3f/VEGPAA3c8P7aaoFTJWMjGa/Zgjv2jNV+fdH0LoTGdl9T5eB7GlTI3laU\n9zPTP1rkfNkPH639xiIr6IqCKkVHsZ2lDHcSCLbe0Q41NfxRtRcGgCE4ewVs4lwf\n1INiolfeJBHHL4pY58HZmq0CAwEAAaNTMFEwHQYDVR0OBBYEFKzxYgrKqZ1J9UJe\nuQFpmxIY7ZKiMB8GA1UdIwQYMBaAFKzxYgrKqZ1J9UJeuQFpmxIY7ZKiMA8GA1Ud\nEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAED3xM/M0NOPt9sok360VGMx\njr854olm1VYizH9JBhO30WO6vV8Z+yugHLPWBEfK13xlK9LQaC037a0w3xW+bJzV\nhvcqzQOz9q15UI+ud1a5y0H+Ez2MvSe7ymP7c7kFdjwyLxC1gee1gqauMhjyY91j\nme2yOeJuSZAsUE0TuZJQraBBnMh6B7Ak51chqeSP9v8ieuipgmZY6uw97rvUioy2\n3AChU4Dc0Ytbm/bbxqg/NdI6APn4H/HkXBhThoyvD1m3Epr1fqEutoZ7VG+nGfE7\npUzkQA/NCTDF316UZjqjMZb1m7+bC6oiLyYLAX+jd0GwIQPkm8GiqnSWvtyoLUg=\n-----END CERTIFICATE-----';
 const QZ = { st: 'off', err: '', lib: null, h2c: null, printers: null, conn: null };
 const qzMsg = (e) => String((e && e.message) || e || 'ไม่ทราบสาเหตุ').slice(0, 120);
@@ -2906,7 +2906,7 @@ function qzCard(m) {
   return '<div class="kiosk" id="qzcard"><b style="font-size:16px">ตัวช่วยพิมพ์ (QZ Tray) · พิมพ์ทันที + เปิดลิ้นชักไม่มีกระดาษ</b>' +
     '<div class="' + (on ? 'okbox' : 'warnbox') + '" style="margin-top:8px">' + (on ? 'เชื่อมตัวช่วยพิมพ์แล้ว ✓' + (pr ? ' · เครื่องพิมพ์: <b>' + esc(pr) + '</b>' + (use ? '' : ' (ปิดใช้อยู่)') : ' · เลือกเครื่องพิมพ์ด้านล่าง') : 'ยังไม่ได้เชื่อม' + (QZ.err ? ' · ' + esc(QZ.err) : '')) + '</div>' +
     (on ? '' : '<ol class="steps" style="margin:6px 0;padding-left:20px;font-size:14px;line-height:1.6">' +
-      '<li><a class="btn2" style="display:inline-block;padding:4px 10px;text-decoration:none" href="' + QZ_EXE + '" target="_blank" rel="noopener">เปิดหน้าดาวน์โหลด QZ Tray</a> → กดปุ่มดาวน์โหลดของ <b>Windows</b> → ดับเบิลคลิกไฟล์ที่ได้ → Next → Install (Windows ถาม กด Yes)</li>' +
+      '<li><button class="btn2" style="padding:4px 10px" data-a="qzget">ดาวน์โหลด QZ Tray (104 MB)</button> → รอโหลดเสร็จ → ดับเบิลคลิกไฟล์ → Next → Install (Windows ถาม กด Yes)<div class="mute" style="font-size:12px">โหลดไม่ได้? <a href="https://qz.io/download/" target="_blank" rel="noopener">เปิดหน้าดาวน์โหลดทางการ</a></div></li>' +
       '<li><button class="btn2" style="padding:4px 10px" data-a="qzcert">ดาวน์โหลดไฟล์ยืนยันร้าน (SritonPOS-QZ.bat)</button> → ดับเบิลคลิก → กด Yes (ทำครั้งเดียว QZ Tray จะได้ไม่ถามทุกครั้ง)</li>' +
       '<li>กด <b>เชื่อมต่อ</b> ด้านล่าง ถ้า QZ Tray ถามอนุญาต ติ๊ก <b>Remember this decision</b> แล้วกด <b>Allow</b></li></ol>') +
     (on ? '<label class="lab">เครื่องพิมพ์ใบเสร็จ<select class="inp" data-c="qzprinter"><option value="">— เลือกเครื่องพิมพ์ —</option>' + (QZ.printers || (pr ? [pr] : [])).map((x) => '<option' + (x === pr ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' +
@@ -5770,6 +5770,9 @@ const ACT = {
   kicktest: () => { if (!qzUse()) { toast('ต้องเชื่อมตัวช่วยพิมพ์และเลือกเครื่องพิมพ์ก่อน', true); return; } Promise.resolve(kickDrawer()).then(() => toast('ส่งคำสั่งเปิดลิ้นชักแล้ว')); },
   qzconnect: () => { toast('กำลังเชื่อมตัวช่วยพิมพ์…'); qzLoadPrinters().then(() => { toast('เชื่อมตัวช่วยพิมพ์แล้ว'); qzRefreshCard(); }, (e) => { toast('เชื่อมไม่ได้: ' + qzMsg(e), true); qzRefreshCard(); }); },
   qzcert: () => qzCertBat(),
+  qzget: () => { /* ดาวน์โหลดโดยไม่ออกจากหน้าขาย · Chrome แสดงเปอร์เซ็นต์ที่ไอคอนดาวน์โหลดมุมขวาบน */
+    const a = document.createElement('a'); a.href = QZ_EXE; a.download = ''; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    toast('กำลังดาวน์โหลด QZ Tray · ดูเปอร์เซ็นต์ที่ไอคอนดาวน์โหลด (ลูกศรลง) มุมขวาบนของ Chrome'); },
   pset: () => { S.menuOpen = false; if (S.view === 'sell') drawCart(); openPset(); },
   pmodeset: (d) => { LS.set('printMode', d.n); hostStart(); toast(PMODES[d.n]); openPset(); },
   ptestsend: () => sendPrint('<div class="rc" style="width:' + rcWidth() + '"><div class="c h">ทดสอบพิมพ์จาก ' + esc(devName()) + '</div><div class="c">' + new Date().toLocaleString('th-TH') + '</div><div class="c">ถ้าใบนี้ออก แปลว่าส่งพิมพ์จากมือถือได้แล้ว</div></div>', 'rc'),
