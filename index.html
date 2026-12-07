@@ -2764,13 +2764,19 @@ function sendPrint(html, mode) {
 /** พิมพ์บนเครื่องนี้ คืน Promise เมื่อสั่งพิมพ์เสร็จ */
 function printHere(html, mode) {
   return new Promise((done) => {
+  if (/data-qzdrawer/.test(html)) { qzKick(); setTimeout(done, 50); return; } /* คำสั่งเปิดลิ้นชัก: ไม่พิมพ์อะไรเลย */
+  if (mode !== 'a4' && qzUse() && /class="rc/.test(html)) {
+    qzPrintHtml(html).then(() => done(), (e) => { toast('ตัวช่วยพิมพ์ใช้ไม่ได้ (' + qzMsg(e) + ') · พิมพ์แบบหน้าต่างแทน', true); browserPrint(); });
+    return;
+  }
+  browserPrint();
+  function browserPrint() {
   const p = $('#print');
-  const tail = mode !== 'a4' && /class="rc/.test(html) ? nm(LS.get('rcTail', 0)) : 0; /* เว้นท้ายใบเสร็จก่อนตัด (แทน Feed after ของไดรเวอร์) */
-  /* จุดเล็ก ๆ ที่ปลาย: กันไดรเวอร์ (Paper Saving = Both) ตัดที่ว่างท้ายทิ้ง */
-  p.innerHTML = html + (tail > 0 ? '<div style="height:' + tail + 'mm;position:relative"><i style="position:absolute;left:0;bottom:0;width:1px;height:1px;background:#000"></i></div>' : '');
+  p.innerHTML = html.replace(/<i data-qzcash[^>]*><\/i>/g, '');
   $('#pagestyle').textContent = mode === 'a4' ? '@page{size:A4;margin:12mm}' : '@page{margin:0}';
   const go = () => setTimeout(() => { try { window.print(); } catch (e) { toast('สั่งพิมพ์ไม่ได้: ' + e.message, true); } setTimeout(done, 400); }, 80);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+  }
   });
 }
 /* คอมหน้าร้าน: ถามคิวทุก 4 วินาที (ใช้ Worker จับเวลา เพื่อให้ยังทำงานตอนหน้าต่างไม่ได้อยู่ข้างหน้า) */
@@ -2807,6 +2813,7 @@ function drawPmode() {
   b.title = PH.err || b.textContent.replace(/^\S+\s/, '');
 }
 function openPset(st) {
+  if (QZ.st === 'on' && !QZ.printers) qzLoadPrinters().then(qzRefreshCard).catch(() => {});
   const m = pMode();
   openModal('<div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">การพิมพ์ของเครื่องนี้</h2><button class="qbtn" data-a="close" aria-label="ปิด">✕</button></div>' +
     '<div class="mute" style="font-size:13px">ตั้งแยกแต่ละเครื่อง (คอม มือถือ แท็บเล็ต) ไม่กระทบเครื่องอื่น</div>' +
@@ -2815,19 +2822,111 @@ function openPset(st) {
     '<label class="lab">ชื่อเครื่องนี้ (แสดงตอนส่งงาน)<input class="inp" data-i="devname" value="' + esc(LS.get('deviceName', '')) + '" placeholder="' + esc(devName()) + '"></label>' +
     (m === 'send' ? '<div class="' + (st && st.hostAgo != null && st.hostAgo <= 60 ? 'okbox' : 'warnbox') + '">' + (!st ? 'กำลังเช็กคอมหน้าร้าน…' : st.hostAgo != null && st.hostAgo <= 60 ? 'คอมหน้าร้าน' + (st.host ? ' (' + esc(st.host) + ')' : '') + ' พร้อมรับงาน' : 'ยังไม่พบคอมหน้าร้านที่เปิดรับงานอยู่ ไปตั้งที่คอมว่า "เครื่องนี้คือคอมหน้าร้าน" แล้วเปิดหน้าขายค้างไว้') + '</div>' +
       '<button class="btn2" data-a="ptestsend">ส่งใบทดสอบไปพิมพ์</button>' : '') +
-    (m === 'host' ? '<div class="' + (PH.err ? 'warnbox' : 'okbox') + '">' + (PH.err ? 'รับงานไม่ได้: ' + esc(PH.err) : 'กำลังรับงานพิมพ์ ทุก 4 วินาที · พิมพ์ไปแล้ว ' + PH.done + ' งานตั้งแต่เปิดหน้านี้') + '</div><div class="mute" style="font-size:13px">ห้ามย่อหน้าต่างหรือปิดคอม ถ้าปิดไป งานที่ส่งมาจะรอในคิวและพิมพ์ตอนเปิดใหม่</div>' : '') + drawerCard(m) + kioskCard(m));
+    (m === 'host' ? '<div class="' + (PH.err ? 'warnbox' : 'okbox') + '">' + (PH.err ? 'รับงานไม่ได้: ' + esc(PH.err) : 'กำลังรับงานพิมพ์ ทุก 4 วินาที · พิมพ์ไปแล้ว ' + PH.done + ' งานตั้งแต่เปิดหน้านี้') + '</div><div class="mute" style="font-size:13px">ห้ามย่อหน้าต่างหรือปิดคอม ถ้าปิดไป งานที่ส่งมาจะรอในคิวและพิมพ์ตอนเปิดใหม่</div>' : '') + qzCard(m) + (isMob() || m === 'send' ? '' : '<details style="margin-top:10px"><summary class="mute" style="cursor:pointer;font-size:14px">ไม่ใช้ตัวช่วยพิมพ์: เปิดหน้าขายแบบพิมพ์ทันทีด้วยไฟล์ .bat</summary>' + kioskCard(m) + '</details>'));
   if (m === 'send' && !st) call('printStatus').then((r) => { if (!$('#modal').hidden && pMode() === 'send') openPset(r); }).catch(() => {});
 }
 /** คอม Windows: ไฟล์เปิดระบบที่ไม่ให้หน้าต่างพิมพ์ของ Chrome ขึ้น (--kiosk-printing)
  *  หน้าขายเปิดเป็น Chrome แยก (โปรไฟล์ของตัวเอง) ซึ่งจำเครื่องพิมพ์ที่เลือกครั้งล่าสุดไว้ → ไม่ต้องเปลี่ยนเครื่องพิมพ์หลักของ Windows */
-function drawerCard(m) {
+/* ================= ตัวช่วยพิมพ์ (QZ Tray) =================
+ * โปรแกรมเล็ก ๆ ที่ติดตั้งในคอมหน้าร้าน ให้หน้าเว็บส่งคำสั่งตรงเข้าเครื่องพิมพ์ได้ (แบบแอป Loyverse)
+ * - ใบเสร็จ: วาดเป็นรูป → คำสั่งเครื่องพิมพ์ (ESC/POS) → พิมพ์ทันที ไม่มีหน้าต่างพิมพ์ · ตัดกระดาษเอง
+ * - ลิ้นชัก: ส่งคำสั่ง ESC p อย่างเดียว ไม่มีกระดาษออก
+ * - หน้าเว็บมีแค่ใบรับรอง (สาธารณะ) · ลายเซ็นขอจากเซิร์ฟเวอร์ (qzSign ใน Code.gs) กุญแจลับไม่อยู่ในหน้าเว็บ */
+const QZ_EXE = 'https://github.com/qzind/tray/releases/download/v2.3.0/qz-tray-2.3.0-x86_64.exe';
+const QZ_CERT = '-----BEGIN CERTIFICATE-----\nMIIDWzCCAkOgAwIBAgIUOkC99T+A1Nzi1U8JHPGmkdE4/AkwDQYJKoZIhvcNAQEL\nBQAwPTEYMBYGA1UEAwwPU3JpdG9uUGFpbnQgUE9TMRQwEgYDVQQKDAtTcml0b25Q\nYWludDELMAkGA1UEBhMCVEgwHhcNMjYxMjA3MDIzNDI1WhcNNDYxMjAyMDIzNDI1\nWjA9MRgwFgYDVQQDDA9Tcml0b25QYWludCBQT1MxFDASBgNVBAoMC1NyaXRvblBh\naW50MQswCQYDVQQGEwJUSDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB\nAKUV9DCSQIXjQiOwFwofMjKWfkSQWyfAU//ij5kK4kYJmar1sqIIAVNKRNrk+MqB\n/1Zbmc6Mjc0q1VMHu7SM468SGptUpGTZXNlBxgs70bWyH2fkTFTm75I3SsIuztFK\n13gWI6OGw3MvCYJ5kqs0djbr23Ve3M19ScTTIrXAfbxuyW8qwGLYp3kILDcVfAnA\n3t7zA3f/VEGPAA3c8P7aaoFTJWMjGa/Zgjv2jNV+fdH0LoTGdl9T5eB7GlTI3laU\n9zPTP1rkfNkPH639xiIr6IqCKkVHsZ2lDHcSCLbe0Q41NfxRtRcGgCE4ewVs4lwf\n1INiolfeJBHHL4pY58HZmq0CAwEAAaNTMFEwHQYDVR0OBBYEFKzxYgrKqZ1J9UJe\nuQFpmxIY7ZKiMB8GA1UdIwQYMBaAFKzxYgrKqZ1J9UJeuQFpmxIY7ZKiMA8GA1Ud\nEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAED3xM/M0NOPt9sok360VGMx\njr854olm1VYizH9JBhO30WO6vV8Z+yugHLPWBEfK13xlK9LQaC037a0w3xW+bJzV\nhvcqzQOz9q15UI+ud1a5y0H+Ez2MvSe7ymP7c7kFdjwyLxC1gee1gqauMhjyY91j\nme2yOeJuSZAsUE0TuZJQraBBnMh6B7Ak51chqeSP9v8ieuipgmZY6uw97rvUioy2\n3AChU4Dc0Ytbm/bbxqg/NdI6APn4H/HkXBhThoyvD1m3Epr1fqEutoZ7VG+nGfE7\npUzkQA/NCTDF316UZjqjMZb1m7+bC6oiLyYLAX+jd0GwIQPkm8GiqnSWvtyoLUg=\n-----END CERTIFICATE-----';
+const QZ = { st: 'off', err: '', lib: null, h2c: null, printers: null, conn: null };
+const qzMsg = (e) => String((e && e.message) || e || 'ไม่ทราบสาเหตุ').slice(0, 120);
+const qzUse = () => !isMob() && !!LS.get('qzPrinter', '') && LS.get('qzUse', true) !== false;
+function loadJs(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('โหลด ' + src.split('/').pop() + ' ไม่ได้')); document.head.appendChild(s); }); }
+function qzLib() {
+  if (!QZ.lib) QZ.lib = (window.qz ? Promise.resolve() : loadJs('https://cdn.jsdelivr.net/npm/qz-tray@2.3.0/qz-tray.js')).then(() => {
+    qz.security.setCertificatePromise((res) => res(QZ_CERT));
+    qz.security.setSignatureAlgorithm('SHA256');
+    qz.security.setSignaturePromise((t) => (res, rej) => call('qzSign', t).then(res, rej));
+  }).catch((e) => { QZ.lib = null; throw e; });
+  return QZ.lib;
+}
+function qzConnect() {
+  if (isMob()) return Promise.reject(new Error('ใช้ได้เฉพาะคอม'));
+  if (window.qz && qz.websocket.isActive()) { QZ.st = 'on'; return Promise.resolve(); }
+  if (QZ.conn) return QZ.conn;
+  QZ.conn = qzLib().then(() => qz.websocket.connect({ retries: 0 })).then(() => {
+    QZ.conn = null; QZ.st = 'on'; QZ.err = '';
+    try { qz.websocket.setClosedCallbacks(() => { QZ.st = 'off'; }); } catch (e) { /* */ }
+  }, (e) => { QZ.conn = null; QZ.st = 'off'; QZ.err = /establish|connect|closed/i.test(qzMsg(e)) ? 'ยังไม่ได้เปิด QZ Tray ในเครื่องนี้' : qzMsg(e); throw new Error(QZ.err); });
+  return QZ.conn;
+}
+/** ส่งไบต์ดิบ (string 0-255) เข้าเครื่องพิมพ์ที่เลือกไว้ */
+function qzRaw(bytes) {
+  const pr = LS.get('qzPrinter', ''); if (!pr) return Promise.reject(new Error('ยังไม่ได้เลือกเครื่องพิมพ์ใน การพิมพ์ของเครื่องนี้'));
+  return qzConnect().then(() => qz.print(qz.configs.create(pr), [{ type: 'raw', format: 'command', flavor: 'base64', data: btoa(bytes) }]));
+}
+const ESC_DRAWER = '\x1B\x70\x00\x19\xFA'; /* ESC p 0 25 250 · เปิดลิ้นชักช่อง 1 */
+function qzKick() {
+  if (!qzUse()) { toast('เปิดลิ้นชักต้องใช้ตัวช่วยพิมพ์ (QZ Tray) · ตั้งที่ ⋮ → การพิมพ์ของเครื่องนี้', true); return Promise.resolve(); }
+  return qzRaw('\x1B\x40' + ESC_DRAWER).catch((e) => toast('เปิดลิ้นชักไม่ได้: ' + qzMsg(e), true));
+}
+const qzDots = () => (rcWidth() === '48mm' ? 384 : 576); /* ความกว้างหัวพิมพ์ (จุด) 58 มม. / 80 มม. */
+/** ใบเสร็จ HTML → รูป → คำสั่ง ESC/POS (GS v 0) + ตัดกระดาษ (+ เปิดลิ้นชักถ้าเป็นบิลเงินสด) */
+function qzPrintHtml(html) {
+  const cash = /data-qzcash/.test(html);
+  if (!QZ.h2c) QZ.h2c = (window.html2canvas ? Promise.resolve() : loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js')).catch((e) => { QZ.h2c = null; throw e; });
+  return Promise.all([qzConnect(), QZ.h2c, document.fonts ? document.fonts.ready : null]).then(() => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff;color:#000;padding:0';
+    box.innerHTML = html.replace(/<i data-qzcash[^>]*><\/i>/g, '');
+    document.body.appendChild(box);
+    const el = box.querySelector('.rc') || box;
+    return html2canvas(el, { scale: qzDots() / el.offsetWidth, backgroundColor: '#ffffff', logging: false, useCORS: true })
+      .then((cv) => { box.remove(); return qzRaw('\x1B\x40' + (cash ? ESC_DRAWER : '') + escposImage(cv) + '\x1B\x64\x02' + '\x1D\x56\x42\x00'); },
+        (e) => { box.remove(); throw e; });
+  });
+}
+function escposImage(cv) {
+  const W = qzDots(), H = Math.max(1, Math.round(cv.height * W / cv.width));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(cv, 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H).data, bw = W / 8;
+  let out = '';
+  for (let y0 = 0; y0 < H; y0 += 120) {
+    const h = Math.min(120, H - y0);
+    out += '\x1D\x76\x30\x00' + String.fromCharCode(bw & 255, bw >> 8, h & 255, h >> 8);
+    for (let y = y0; y < y0 + h; y++) for (let bx = 0; bx < bw; bx++) {
+      let v = 0;
+      for (let k = 0; k < 8; k++) { const i = (y * W + bx * 8 + k) * 4; if (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114 < 165) v |= 128 >> k; }
+      out += String.fromCharCode(v);
+    }
+  }
+  return out;
+}
+/* ----- หน้าตั้งค่า: ติดตั้ง / เชื่อม / เลือกเครื่องพิมพ์ ----- */
+function qzCard(m) {
   if (isMob() || m === 'send') return '';
-  return '<div class="kiosk"><b style="font-size:16px">เปิดลิ้นชักโดยไม่มีกระดาษออก</b>' +
-    '<ol class="steps" style="margin:6px 0;padding-left:20px;font-size:14px;line-height:1.6">' +
-      '<li>ไดรเวอร์ Xprinter (Printing preferences → Printer Settings): <b>Feed paper after print = None</b> · Paper Saving = Both (ไม่ต้องเปลี่ยน) · Cash Drawer = Push out the Cashbox #1 before printing</li>' +
-      '<li>ใส่ระยะเว้นท้ายใบเสร็จด้านล่างเป็น <b>20</b> มม. (เท่ากับที่ไดรเวอร์เคยดันกระดาษ) ใบเสร็จจะตัดที่เดิม</li></ol>' +
-    '<label class="lab">เว้นท้ายใบเสร็จก่อนตัด (มม.) · 0 = ไม่เว้น<input class="inp" data-i="rctail" inputmode="decimal" value="' + esc(String(LS.get('rcTail', 0) || 0)) + '"></label>' +
-    '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn2" style="flex:1" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" style="flex:1" data-a="kicktest">ทดสอบเปิดลิ้นชัก</button></div></div>';
+  const on = QZ.st === 'on', pr = LS.get('qzPrinter', ''), use = LS.get('qzUse', true) !== false;
+  return '<div class="kiosk" id="qzcard"><b style="font-size:16px">ตัวช่วยพิมพ์ (QZ Tray) · พิมพ์ทันที + เปิดลิ้นชักไม่มีกระดาษ</b>' +
+    '<div class="' + (on ? 'okbox' : 'warnbox') + '" style="margin-top:8px">' + (on ? 'เชื่อมตัวช่วยพิมพ์แล้ว ✓' + (pr ? ' · เครื่องพิมพ์: <b>' + esc(pr) + '</b>' + (use ? '' : ' (ปิดใช้อยู่)') : ' · เลือกเครื่องพิมพ์ด้านล่าง') : 'ยังไม่ได้เชื่อม' + (QZ.err ? ' · ' + esc(QZ.err) : '')) + '</div>' +
+    (on ? '' : '<ol class="steps" style="margin:6px 0;padding-left:20px;font-size:14px;line-height:1.6">' +
+      '<li><a class="btn2" style="display:inline-block;padding:4px 10px;text-decoration:none" href="' + QZ_EXE + '" target="_blank" rel="noopener">ดาวน์โหลด QZ Tray</a> → ดับเบิลคลิกไฟล์ → Next → Install (Windows ถาม กด Yes)</li>' +
+      '<li><button class="btn2" style="padding:4px 10px" data-a="qzcert">ดาวน์โหลดไฟล์ยืนยันร้าน (SritonPOS-QZ.bat)</button> → ดับเบิลคลิก → กด Yes (ทำครั้งเดียว QZ Tray จะได้ไม่ถามทุกครั้ง)</li>' +
+      '<li>กด <b>เชื่อมต่อ</b> ด้านล่าง ถ้า QZ Tray ถามอนุญาต ติ๊ก <b>Remember this decision</b> แล้วกด <b>Allow</b></li></ol>') +
+    (on ? '<label class="lab">เครื่องพิมพ์ใบเสร็จ<select class="inp" data-c="qzprinter"><option value="">— เลือกเครื่องพิมพ์ —</option>' + (QZ.printers || (pr ? [pr] : [])).map((x) => '<option' + (x === pr ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px"><input type="checkbox" data-c="qzuse"' + (use ? ' checked' : '') + '> ใช้ตัวช่วยพิมพ์กับใบเสร็จและลิ้นชัก</label>' : '') +
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (on ? '' : '<button class="btn" style="flex:1" data-a="qzconnect">เชื่อมต่อ</button>') +
+      '<button class="btn2" style="flex:1" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" style="flex:1" data-a="kicktest">ทดสอบเปิดลิ้นชัก</button></div>' +
+    '<div class="mute" style="font-size:12px;margin-top:6px">ใช้ได้กับคอม Windows · QZ Tray เปิดเองตอนเปิดคอม · ถ้าวันไหนตัวช่วยพิมพ์ไม่ทำงาน ใบเสร็จจะพิมพ์แบบหน้าต่างพิมพ์แทน (ลิ้นชักจะไม่เปิดจากปุ่ม)</div></div>';
+}
+function qzRefreshCard() { if ($('#qzcard') && !$('#modal').hidden) openPset(); }
+function qzLoadPrinters() { return qzConnect().then(() => qz.printers.find()).then((l) => { QZ.printers = l || []; if (!LS.get('qzPrinter', '')) { const x = QZ.printers.find((n) => /xprinter|xp-?80|pos|receipt|thermal/i.test(n)); if (x) LS.set('qzPrinter', x); } }); }
+function qzCertBat() {
+  const L = ['@echo off', 'rem SritonPaint POS - trust this shop in QZ Tray (installs override.crt = public certificate, then restarts QZ Tray)',
+    'net session >nul 2>&1', 'if errorlevel 1 (', '  powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"', '  exit /b', ')',
+    'set "Q=%ProgramFiles%\\QZ Tray"', 'if not exist "%Q%" (', '  echo QZ Tray is not installed. Please install QZ Tray first.', '  pause', '  exit /b', ')',
+    '> "%Q%\\override.crt" ('].concat(QZ_CERT.split('\n').map((x) => 'echo ' + x), [')',
+    'powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -match \'^(qz-tray|javaw?)\\.exe$\' -and $_.CommandLine -match \'qz\' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"',
+    'timeout /t 2 /nobreak >nul', 'start "" "%Q%\\qz-tray.exe"', 'echo.', 'echo   Done. QZ Tray now trusts SritonPaint POS.', 'timeout /t 4 >nul']);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'application/octet-stream' })); a.download = 'SritonPOS-QZ.bat';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast('ดาวน์โหลด SritonPOS-QZ.bat แล้ว · ดับเบิลคลิก แล้วกด Yes');
 }
 function kioskCard(m) {
   if (isMob() || m === 'send') return '';
@@ -2974,9 +3073,10 @@ function printQuote(q) {
 function printReceipt(b, isCopy) {
   const w = rcWidth();
   const two = b.status === 'ค้างชำระ' && bool(D.settings['พิมพ์ 2 ใบสำหรับบิลเครดิต']) && !isCopy;
-  const one = (label) => '<div class="rc" style="width:' + w + ';margin:0 auto">' + receiptHtml(b, label) + '</div>';
+  const cash = !isCopy && (/เงินสด/.test(String(b.method || '')) || nm(b.received) > 0);
+  const one = (label, k) => '<div class="rc" style="width:' + w + ';margin:0 auto">' + receiptHtml(b, label) + '</div>' + (cash && !k ? '<i data-qzcash></i>' : '');
   // 2 ใบ: สั่งพิมพ์แยกเป็น 2 งาน เครื่องพิมพ์จะตัดกระดาษหลังจบแต่ละงาน (ถ้ารวมเป็นงานเดียว ส่วนใหญ่ตัดแค่ท้ายงาน)
-  if (two) { Promise.resolve(doPrint(one('สำหรับร้าน'), 'rc')).then(() => doPrint(one('สำหรับลูกค้า'), 'rc')); return; }
+  if (two) { Promise.resolve(doPrint(one('สำหรับร้าน'), 'rc')).then(() => doPrint(one('สำหรับลูกค้า', 1), 'rc')); return; }
   doPrint(one(isCopy ? 'สำเนา' : ''), 'rc');
 }
 
@@ -5277,8 +5377,12 @@ function txRedrawForm() { const f = $('#txform'), t = S.bo.txs.doc; if (f) f.inn
 
 /* --- ข้อมูลเก่า: ปริมาณบิล + ย้ายบิลเก่าไปไฟล์เก็บ --- */
 /** เปิดลิ้นชัก: สั่งพิมพ์หน้าว่างสั้น ๆ ไดรเวอร์เครื่องพิมพ์ (ตั้ง Cash drawer: open before printing) จะดันลิ้นชักออก */
-/** เปิดลิ้นชัก = ส่งงานพิมพ์ว่าง (สูง 1px) ให้ไดรเวอร์เปิดลิ้นชัก · ถ้าไดรเวอร์ตั้ง Feed after = None จะไม่มีกระดาษออก */
-function kickDrawer() { doPrint('<div style="width:' + rcWidth() + ';height:1px"></div>', 'rc'); }
+/** เปิดลิ้นชัก: ส่งคำสั่งเปิดลิ้นชักตรงเข้าเครื่องพิมพ์ผ่านตัวช่วยพิมพ์ (QZ Tray) · ไม่พิมพ์อะไร ไม่มีกระดาษออก
+ *  มือถือ/แท็บเล็ต (ส่งไปพิมพ์) → ส่งคำสั่งไปให้คอมหน้าร้านเปิดแทน */
+function kickDrawer() {
+  if (pMode() === 'send') return sendPrint('<i data-qzdrawer></i>', 'rc');
+  return qzKick();
+}
 function wipeModal1() {
   const W = S.bo.wipe, w = W.info;
   const ck = (k, lab, sub) => '<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer">' + ckBtn(W[k], 'wipeck', k, lab) + '<span><b>' + lab + '</b>' + (sub ? '<div class="mute" style="font-size:13px">' + sub + '</div>' : '') + '</span></label>';
@@ -5663,7 +5767,9 @@ const ACT = {
       '<h3 class="sh3">เงินเข้า / ออก / เปิดลิ้นชัก</h3><div class="heldlist" style="max-height:32vh">' + (r.moves.length ? r.moves.map((m) => '<div style="display:flex;gap:8px;font-size:14px;border-bottom:1px solid #eceef1;padding:6px 0"><span class="mono" style="white-space:nowrap">' + esc(m.date) + '</span><span style="flex:1">' + esc(MVLAB[m.type] || m.type) + ' · ' + esc(m.staff) + (m.reason ? ' · ' + esc(m.reason) : '') + '</span><b class="mono">' + (MVIN[m.type] ? '+' + fm(m.amount) : m.type === 'เบิกเงินออก' || m.type === 'ทอนจากยอดโอน' ? '−' + fm(m.amount) : m.amount ? fm(m.amount) : '') + '</b></div>').join('') : '<div class="mute">ยังไม่มี</div>') + '</div>');
     const box = $('#modal .box'); if (box) box.classList.add('ordbox'); }).catch(fail); },
   kioskbat: (d) => kioskBat(d && d.n),
-  kicktest: () => { kickDrawer(); toast('ส่งคำสั่งเปิดลิ้นชักแล้ว'); },
+  kicktest: () => { if (!qzUse()) { toast('ต้องเชื่อมตัวช่วยพิมพ์และเลือกเครื่องพิมพ์ก่อน', true); return; } Promise.resolve(kickDrawer()).then(() => toast('ส่งคำสั่งเปิดลิ้นชักแล้ว')); },
+  qzconnect: () => { toast('กำลังเชื่อมตัวช่วยพิมพ์…'); qzLoadPrinters().then(() => { toast('เชื่อมตัวช่วยพิมพ์แล้ว'); qzRefreshCard(); }, (e) => { toast('เชื่อมไม่ได้: ' + qzMsg(e), true); qzRefreshCard(); }); },
+  qzcert: () => qzCertBat(),
   pset: () => { S.menuOpen = false; if (S.view === 'sell') drawCart(); openPset(); },
   pmodeset: (d) => { LS.set('printMode', d.n); hostStart(); toast(PMODES[d.n]); openPset(); },
   ptestsend: () => sendPrint('<div class="rc" style="width:' + rcWidth() + '"><div class="c h">ทดสอบพิมพ์จาก ' + esc(devName()) + '</div><div class="c">' + new Date().toLocaleString('th-TH') + '</div><div class="c">ถ้าใบนี้ออก แปลว่าส่งพิมพ์จากมือถือได้แล้ว</div></div>', 'rc'),
@@ -6321,7 +6427,6 @@ const INP = {
   padval: (v) => { if (S.pad) { S.pad.val = v.replace(/[^\d.]/g, ''); updPad(); } },
   padbase: (v) => { if (S.pad) { S.pad.base = v; updPad(); } },
   padnote: (v) => { if (S.pad) S.pad.note = v; },
-  rctail: (v) => { const n = Math.max(0, Math.min(60, nm(v))); LS.set('rcTail', n); },
   qdqty: (v) => { if (S.qd) { S.qd.qty = v.replace(/[^\d.]/g, ''); updQd(); } },
   qdnote: (v) => { if (S.qd) S.qd.note = v; },
   ptq: (v) => { S.bo.ptq = v; drawPtList(); },
@@ -6384,6 +6489,8 @@ function updRc(i) {
   if (t) t.textContent = fm(S.bo.rc.items.reduce((a, x) => a + nm(x.qty) * nm(x.cost), 0));
 }
 const CHG = {
+  qzprinter: (el) => { LS.set('qzPrinter', el.value); toast(el.value ? 'ใช้เครื่องพิมพ์ ' + el.value : 'ยกเลิกเครื่องพิมพ์'); qzRefreshCard(); },
+  qzuse: (el) => { LS.set('qzUse', !!el.checked); qzRefreshCard(); },
   rtck: (el) => { const b = curBill(), row = el.dataset.n, i = b && b.items.find((x) => String(x.row) === row); if (!i) return; if (el.checked) S.bills.rt[row] = r2(i.qty - (i.ret || 0)); else delete S.bills.rt[row]; drawBills(); },
   rtq: (el) => { const b = curBill(), row = el.dataset.n, i = b && b.items.find((x) => String(x.row) === row); if (!i) return; const left = r2(i.qty - (i.ret || 0)); let q = Math.min(Math.max(0, Number(el.value) || 0), left); if (q <= 0) delete S.bills.rt[row]; else S.bills.rt[row] = q; drawBills(); },
   ntevery: (el) => { S.bo.nt.edit.every = Number(el.value); drawSettings(); },
@@ -6572,6 +6679,7 @@ window.addEventListener('beforeunload', (e) => { if (S.cart.length || pendList()
 if (START_VIEW === 'bo') document.querySelectorAll('#tabs button').forEach((b) => { if (b.dataset.v !== 'bo') { b.hidden = true; b.style.display = 'none'; } });
 bootFast();
 hostStart();
+if (!isMob() && LS.get('qzPrinter', '')) setTimeout(() => { qzConnect().then(() => { if (!QZ.printers) qzLoadPrinters().catch(() => {}); }).catch(() => {}); }, 1500);
 })();
 // บอกแอปบนมือถือ (PWA) ว่าระบบร้านเปิดสำเร็จ
 try { if (window.top !== window) window.top.postMessage({ srt: 'ready' }, '*'); } catch (e) {}
