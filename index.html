@@ -2913,6 +2913,7 @@ function qzCard(m) {
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px"><input type="checkbox" data-c="qzuse"' + (use ? ' checked' : '') + '> ใช้ตัวช่วยพิมพ์กับใบเสร็จและลิ้นชัก</label>' : '') +
     '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (on ? '' : '<button class="btn" style="flex:1" data-a="qzconnect">เชื่อมต่อ</button>') +
       '<button class="btn2" style="flex:1" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" style="flex:1" data-a="kicktest">ทดสอบเปิดลิ้นชัก</button></div>' +
+    (on ? '<div style="margin-top:8px;font-size:13px">QZ Tray ยังถามอนุญาตทุกครั้ง / ปุ่ม Allow กดไม่ได้ตอนติ๊ก Remember? <button class="btn2" style="padding:3px 10px" data-a="qzcert">ดาวน์โหลดไฟล์ยืนยันร้าน (SritonPOS-QZ.bat)</button> → ดับเบิลคลิก → Yes → ปิด QZ Tray แล้วเปิดใหม่</div>' : '') +
     '<div class="mute" style="font-size:12px;margin-top:6px">ใช้ได้กับคอม Windows · QZ Tray เปิดเองตอนเปิดคอม · ถ้าวันไหนตัวช่วยพิมพ์ไม่ทำงาน ใบเสร็จจะพิมพ์แบบหน้าต่างพิมพ์แทน (ลิ้นชักจะไม่เปิดจากปุ่ม)</div></div>';
 }
 function qzRefreshCard() { if ($('#qzcard') && !$('#modal').hidden) openPset(); }
