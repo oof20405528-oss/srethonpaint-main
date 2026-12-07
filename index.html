@@ -2835,14 +2835,14 @@ function openPset(st) {
 const QZ_EXE = 'https://github.com/qzind/tray/releases/download/v2.2.6/qz-tray-2.2.6-x86_64.exe'; /* ไฟล์ติดตั้งทางการ (Windows 64-bit, ~104 MB) · ถ้าใช้ไม่ได้ ใช้หน้า qz.io/download */
 const QZ_CERT = '-----BEGIN CERTIFICATE-----\nMIIDWzCCAkOgAwIBAgIUOkC99T+A1Nzi1U8JHPGmkdE4/AkwDQYJKoZIhvcNAQEL\nBQAwPTEYMBYGA1UEAwwPU3JpdG9uUGFpbnQgUE9TMRQwEgYDVQQKDAtTcml0b25Q\nYWludDELMAkGA1UEBhMCVEgwHhcNMjYxMjA3MDIzNDI1WhcNNDYxMjAyMDIzNDI1\nWjA9MRgwFgYDVQQDDA9Tcml0b25QYWludCBQT1MxFDASBgNVBAoMC1NyaXRvblBh\naW50MQswCQYDVQQGEwJUSDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB\nAKUV9DCSQIXjQiOwFwofMjKWfkSQWyfAU//ij5kK4kYJmar1sqIIAVNKRNrk+MqB\n/1Zbmc6Mjc0q1VMHu7SM468SGptUpGTZXNlBxgs70bWyH2fkTFTm75I3SsIuztFK\n13gWI6OGw3MvCYJ5kqs0djbr23Ve3M19ScTTIrXAfbxuyW8qwGLYp3kILDcVfAnA\n3t7zA3f/VEGPAA3c8P7aaoFTJWMjGa/Zgjv2jNV+fdH0LoTGdl9T5eB7GlTI3laU\n9zPTP1rkfNkPH639xiIr6IqCKkVHsZ2lDHcSCLbe0Q41NfxRtRcGgCE4ewVs4lwf\n1INiolfeJBHHL4pY58HZmq0CAwEAAaNTMFEwHQYDVR0OBBYEFKzxYgrKqZ1J9UJe\nuQFpmxIY7ZKiMB8GA1UdIwQYMBaAFKzxYgrKqZ1J9UJeuQFpmxIY7ZKiMA8GA1Ud\nEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAED3xM/M0NOPt9sok360VGMx\njr854olm1VYizH9JBhO30WO6vV8Z+yugHLPWBEfK13xlK9LQaC037a0w3xW+bJzV\nhvcqzQOz9q15UI+ud1a5y0H+Ez2MvSe7ymP7c7kFdjwyLxC1gee1gqauMhjyY91j\nme2yOeJuSZAsUE0TuZJQraBBnMh6B7Ak51chqeSP9v8ieuipgmZY6uw97rvUioy2\n3AChU4Dc0Ytbm/bbxqg/NdI6APn4H/HkXBhThoyvD1m3Epr1fqEutoZ7VG+nGfE7\npUzkQA/NCTDF316UZjqjMZb1m7+bC6oiLyYLAX+jd0GwIQPkm8GiqnSWvtyoLUg=\n-----END CERTIFICATE-----';
 const QZ = { st: 'off', err: '', lib: null, h2c: null, printers: null, conn: null };
-const qzMsg = (e) => String((e && e.message) || e || 'ไม่ทราบสาเหตุ').slice(0, 120);
+const qzMsg = (e) => { const m = String((e && e.message) || e || 'ไม่ทราบสาเหตุ'); return (/sign/i.test(m) && QZ.signErr ? 'เซ็นยืนยันไม่ผ่าน: ' + QZ.signErr + ' · เช็กว่าวาง Code.gs ตัวใหม่และกด New version แล้ว' : m).slice(0, 200); };
 const qzUse = () => !isMob() && !!LS.get('qzPrinter', '') && LS.get('qzUse', true) !== false;
 function loadJs(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('โหลด ' + src.split('/').pop() + ' ไม่ได้')); document.head.appendChild(s); }); }
 function qzLib() {
   if (!QZ.lib) QZ.lib = (window.qz ? Promise.resolve() : loadJs('https://cdn.jsdelivr.net/npm/qz-tray@2.3.0/qz-tray.js')).then(() => {
     qz.security.setCertificatePromise((res) => res(QZ_CERT));
     qz.security.setSignatureAlgorithm('SHA256');
-    qz.security.setSignaturePromise((t) => (res, rej) => call('qzSign', t).then(res, rej));
+    qz.security.setSignaturePromise((t) => (res, rej) => call('qzSign', t).then((x) => { QZ.signErr = ''; res(x); }, (e) => { QZ.signErr = qzMsg(e); rej(e); }));
   }).catch((e) => { QZ.lib = null; throw e; });
   return QZ.lib;
 }
