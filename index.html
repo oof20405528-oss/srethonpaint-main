@@ -599,6 +599,11 @@ main{padding:16px 20px 32px;width:100%}
   #print{display:block}
   html,body{background:#fff;margin:0!important;padding:0!important;height:auto!important;min-height:0!important}
 }
+.pmode{position:relative}
+.pmode .pst{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;background:#9ca3af}
+.pmode .pst.ready{background:#16a34a}.pmode .pst.err{background:#dc2626}
+.pmode .pst.conn{background:#f59e0b;animation:pstp 1s ease-in-out infinite}.pmode .pst.print{background:#2563eb;animation:pstp .6s ease-in-out infinite}
+@keyframes pstp{50%{opacity:.25}}
 .kiosk{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fafaf8}
 .rc{font-family:'Noto Sans Thai',Sarabun,sans-serif;color:#000;font-size:11px;line-height:1.6;padding:3mm 3.5mm 3mm 0;box-sizing:border-box}
 .rc .c{text-align:center}
@@ -2806,9 +2811,15 @@ function hostTick() {
 }
 function drawPmode() {
   const b = $('#pmode'); if (!b) return;
-  const m = pMode();
-  b.hidden = m === 'local' || START_VIEW === 'bo';
+  const m = pMode(); let q = false; try { q = qzShow(); } catch (e) { /* ยังโหลดไม่ถึงส่วนตัวช่วยพิมพ์ */ }
+  b.hidden = (m === 'local' && !q) || START_VIEW === 'bo';
   b.className = 'pmode' + (m === 'host' ? (PH.err ? ' bad' : ' ok') : '');
+  if (q) { /* ตัวช่วยพิมพ์: จุดสีบอกสถานะเครื่องพิมพ์ */
+    const st = PST[QZ.pst] || PST.conn;
+    b.innerHTML = '🖨 ' + esc(st.t) + '<i class="pst ' + QZ.pst + '"></i>';
+    b.title = st.t + (QZ.pmsg ? ' · ' + QZ.pmsg : '') + (m === 'host' ? ' · ' + (PH.err ? 'รับงานพิมพ์จากมือถือไม่ได้' : 'รับงานพิมพ์จากมือถืออยู่') : '');
+    return;
+  }
   b.textContent = m === 'send' ? '🖨 พิมพ์ที่คอมหน้าร้าน' : m === 'host' ? (PH.err ? '🖨 รับงานพิมพ์ไม่ได้' : '🖨 รับงานพิมพ์อยู่' + (PH.done ? ' · ' + PH.done : '')) : '';
   b.title = PH.err || b.textContent.replace(/^\S+\s/, '');
 }
@@ -2872,21 +2883,51 @@ function qzKeyInstall(pin) {
   }).then((k) => qzIdb('readwrite', (s) => s.put(k, 'sign')).then(() => { QZ.lkey = Promise.resolve(k); }));
 }
 function qzKeyRemove() { return qzIdb('readwrite', (s) => s.delete('sign')).then(() => { QZ.lkey = Promise.resolve(null); }); }
+/* ----- สถานะเครื่องพิมพ์ (ไอคอนบนแถบบน) + ทักเครื่องพิมพ์ทุก 2 นาที ----- */
+const PST = { conn: { t: 'กำลังเชื่อมต่อเครื่องพิมพ์…' }, ready: { t: 'เครื่องพิมพ์พร้อมใช้งาน' }, print: { t: 'กำลังพิมพ์…' }, err: { t: 'เครื่องพิมพ์ไม่พร้อม' } };
+const qzShow = () => !isMob() && START_VIEW !== 'bo' && !!(LS.get('qzSeen', false) || LS.get('qzPrinter', '')) && LS.get('qzUse', true) !== false && pMode() !== 'send';
+function pstSet(st, msg) { if (QZ.pst === st && QZ.pmsg === (msg || '')) return; QZ.pst = st; QZ.pmsg = msg || ''; drawPmode(); }
+/** IP เครื่องพิมพ์: จากหลังบ้าน (IP เครื่องพิมพ์) หรืออ่านจากพอร์ตของเครื่องพิมพ์ใน Windows */
+function qzPrinterIp() {
+  const ipRe = /\b(\d{1,3}(?:\.\d{1,3}){3})\b/, set = String(D.settings['IP เครื่องพิมพ์'] || '').match(ipRe);
+  if (set) return Promise.resolve(set[1]);
+  if (QZ.ip !== undefined) return Promise.resolve(QZ.ip);
+  const pr = LS.get('qzPrinter', '');
+  return qz.printers.details().then((l) => { const d = (l || []).find((x) => x.name === pr) || {}; const m = JSON.stringify(d).match(ipRe); QZ.ip = m ? m[1] : null; return QZ.ip; }, () => { QZ.ip = null; return null; });
+}
+const withTimeout = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(why)), ms))]);
+/** ทักเครื่องพิมพ์: เปิดการเชื่อมต่อไปที่เครื่องพิมพ์ (พอร์ต 9100) แล้วปิดทันที · ไม่ส่งข้อมูล ไม่เข้าคิวพิมพ์ ไม่มีกระดาษ ไม่เปิดลิ้นชัก
+ *  ปลุก Wi-Fi ของเครื่องพิมพ์ไว้ ใบแรกหลังว่างนานจะไม่ช้า + ได้รู้ว่าเครื่องพิมพ์ตอบไหม */
+function qzPing() {
+  if (QZ.pinging || QZ.st !== 'on' || !qzUse() || QZ.pst === 'print') return Promise.resolve();
+  QZ.pinging = true;
+  return qzPrinterIp().then((ip) => {
+    if (!ip) { pstSet('ready', LS.get('qzPrinter', '')); return; } /* เครื่องพิมพ์ USB: ไม่ต้องทัก */
+    return withTimeout(qz.socket.open(ip, 9100), 6000, 'เครื่องพิมพ์ไม่ตอบ').then(() => qz.socket.close(ip, 9100).catch(() => {}))
+      .then(() => { QZ.pingAt = Date.now(); pstSet('ready', LS.get('qzPrinter', '') + ' · ' + ip); },
+        () => { qz.socket.close(ip, 9100).catch(() => {}); pstSet('err', 'เครื่องพิมพ์ ' + ip + ' ไม่ตอบ · เช็กว่าเปิดเครื่องและต่อ Wi-Fi อยู่'); });
+  }).catch(() => {}).then(() => { QZ.pinging = false; });
+}
+setInterval(() => { if (LS.get('qzPing', true) !== false && Date.now() - (QZ.lastAt || 0) > 100000) qzPing(); }, 120000);
 function qzConnect() {
   if (isMob()) return Promise.reject(new Error('ใช้ได้เฉพาะคอม'));
   if (window.qz && qz.websocket.isActive()) { QZ.st = 'on'; return Promise.resolve(); }
   if (QZ.conn) return QZ.conn;
+  if (QZ.pst !== 'print') pstSet('conn');
   QZ.conn = qzLib().then(() => qz.websocket.connect({ retries: 0 })).then(() => {
     QZ.conn = null; QZ.st = 'on'; QZ.err = '';
     LS.set('qzSeen', true);
-    try { qz.websocket.setClosedCallbacks(() => { QZ.st = 'off'; QZ.printers = null; clearTimeout(QZ.retry); QZ.retry = setTimeout(qzAuto, 5000); }); } catch (e) { /* */ }
-  }, (e) => { QZ.conn = null; QZ.st = 'off'; QZ.err = /establish|connect|closed/i.test(qzMsg(e)) ? 'ยังไม่ได้เปิด QZ Tray ในเครื่องนี้' : qzMsg(e); throw new Error(QZ.err); });
+    setTimeout(() => qzPing(), 0);
+    try { qz.websocket.setClosedCallbacks(() => { QZ.st = 'off'; QZ.printers = null; pstSet('err', 'หลุดจาก QZ Tray · กำลังเชื่อมใหม่'); clearTimeout(QZ.retry); QZ.retry = setTimeout(qzAuto, 5000); }); } catch (e) { /* */ }
+  }, (e) => { QZ.conn = null; QZ.st = 'off'; QZ.err = /establish|connect|closed/i.test(qzMsg(e)) ? 'ยังไม่ได้เปิด QZ Tray ในเครื่องนี้' : qzMsg(e); pstSet('err', QZ.err); throw new Error(QZ.err); });
   return QZ.conn;
 }
 /** ส่งไบต์ดิบ (string 0-255) เข้าเครื่องพิมพ์ที่เลือกไว้ */
 function qzRaw(bytes) {
   const pr = LS.get('qzPrinter', ''); if (!pr) return Promise.reject(new Error('ยังไม่ได้เลือกเครื่องพิมพ์ใน การพิมพ์ของเครื่องนี้'));
-  return qzConnect().then(() => qz.print(qz.configs.create(pr), [{ type: 'raw', format: 'command', flavor: 'base64', data: btoa(bytes) }]));
+  pstSet('print');
+  return qzConnect().then(() => qz.print(qz.configs.create(pr), [{ type: 'raw', format: 'command', flavor: 'base64', data: btoa(bytes) }]))
+    .then((x) => { QZ.lastAt = Date.now(); pstSet('ready', pr); return x; }, (e) => { pstSet('err', qzMsg(e)); throw e; });
 }
 const ESC_DRAWER = '\x1B\x70\x00\x19\xFA'; /* ESC p 0 25 250 · เปิดลิ้นชักช่อง 1 */
 function qzKick() {
@@ -2961,7 +3002,8 @@ function qzCard(m) {
       '<li><button class="btn" style="padding:6px 12px" data-a="qzcert">ดาวน์โหลดไฟล์ยืนยันร้าน (SritonPOS-QZ.bat)</button> → ดับเบิลคลิก → กด Yes (ทำครั้งเดียว QZ Tray จะได้ไม่ถามทุกครั้ง)</li>' +
       '<li>กด <b>เชื่อมต่อ</b> ด้านล่าง ถ้า QZ Tray ถามอนุญาต ติ๊ก <b>Remember this decision</b> แล้วกด <b>Allow</b></li></ol>') +
     (on ? '<label class="lab">เครื่องพิมพ์ใบเสร็จ<select class="inp" data-c="qzprinter"><option value="">— เลือกเครื่องพิมพ์ —</option>' + (QZ.printers || (pr ? [pr] : [])).map((x) => '<option' + (x === pr ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label>' +
-      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px"><input type="checkbox" data-c="qzuse"' + (use ? ' checked' : '') + '> ใช้ตัวช่วยพิมพ์กับใบเสร็จและลิ้นชัก</label>' : '') +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:6px"><input type="checkbox" data-c="qzuse"' + (use ? ' checked' : '') + '> ใช้ตัวช่วยพิมพ์กับใบเสร็จและลิ้นชัก</label>' +
+      '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px"><input type="checkbox" data-c="qzping"' + (LS.get('qzPing', true) !== false ? ' checked' : '') + '> ทักเครื่องพิมพ์ทุก 2 นาที (กันใบแรกช้า · ไม่มีกระดาษออก)</label>' : '') +
     (on ? '<div id="qzfast" style="margin-top:10px">' + qzFastHtml() + '</div><div id="qztimes">' + qzTimesHtml() + '</div>' : '') +
     '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (on ? '' : '<button class="btn" style="flex:1" data-a="qzconnect">เชื่อมต่อ</button>') +
       '<button class="btn2" style="flex:1" data-a="testprint">พิมพ์ทดสอบ</button><button class="btn2" style="flex:1" data-a="kicktest">ทดสอบเปิดลิ้นชัก</button></div>' +
@@ -6568,7 +6610,8 @@ function updRc(i) {
 }
 const CHG = {
   qzprinter: (el) => { LS.set('qzPrinter', el.value); toast(el.value ? 'ใช้เครื่องพิมพ์ ' + el.value : 'ยกเลิกเครื่องพิมพ์'); qzRefreshCard(); },
-  qzuse: (el) => { LS.set('qzUse', !!el.checked); qzRefreshCard(); },
+  qzuse: (el) => { LS.set('qzUse', !!el.checked); qzRefreshCard(); drawPmode(); },
+  qzping: (el) => { LS.set('qzPing', !!el.checked); toast(el.checked ? 'เปิดการทักเครื่องพิมพ์แล้ว' : 'ปิดการทักเครื่องพิมพ์แล้ว'); },
   rtck: (el) => { const b = curBill(), row = el.dataset.n, i = b && b.items.find((x) => String(x.row) === row); if (!i) return; if (el.checked) S.bills.rt[row] = r2(i.qty - (i.ret || 0)); else delete S.bills.rt[row]; drawBills(); },
   rtq: (el) => { const b = curBill(), row = el.dataset.n, i = b && b.items.find((x) => String(x.row) === row); if (!i) return; const left = r2(i.qty - (i.ret || 0)); let q = Math.min(Math.max(0, Number(el.value) || 0), left); if (q <= 0) delete S.bills.rt[row]; else S.bills.rt[row] = q; drawBills(); },
   ntevery: (el) => { S.bo.nt.edit.every = Number(el.value); drawSettings(); },
