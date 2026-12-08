@@ -307,6 +307,7 @@ main{padding:16px 20px 32px;width:100%}
 .srow.over{box-shadow:inset 0 3px 0 var(--acc)}
 .grip{color:#9aa1ab;letter-spacing:-3px;padding:0 4px}
 .picker button{display:block;width:100%;text-align:left;border:0;border-top:1px solid #eceef1;background:#fff;padding:9px 12px;font-size:15px}
+.picker button.custnew{color:var(--acc);font-weight:600;background:#f7f8fa}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 0;border-bottom:1px dashed #d4d7dc}
 .lnm{flex:1 1 150px;min-width:0}
 .lamt{margin-left:auto;min-width:90px;font-size:17px}
@@ -1043,7 +1044,7 @@ const MIXTYPES = ['สีพื้น', 'เมทัลลิก', 'มุก',
 
 /* ฟังก์ชันที่แค่อ่าน: เก็บผลไว้ใช้ซ้ำจนกว่าข้อมูลจะเปลี่ยน (หลังบ้านเปิดหน้าไวขึ้น) */
 /** คำสั่งที่เขียนข้อมูล (หลังเรียกต้องล้างแคชและเช็กเวอร์ชันใหม่) · ที่เหลือเป็นคำสั่งอ่านอย่างเดียว */
-const WRITES = {}; ['returnBill', 'boAddOpening', 'boAdjustPoints', 'boArchive', 'boBulkForm', 'boBulkOpt', 'boCount', 'boDeleteCats', 'boDeleteProducts', 'boImportCustomers', 'boImportLoyverse', 'boImportPack', 'saveShopColor', 'notifySetup', 'notifyTest', 'notifyCapture', 'notifyForget', 'boImportStock', 'boReceive', 'boReceivePayment', 'boSaveAddons', 'boSaveCats', 'boSaveCustomer', 'boSaveProduct', 'boSaveProducts', 'boSaveSettings', 'boSaveStaff', 'boSaveTiers', 'boSetActive', 'boSetMain', 'boSetUnit', 'boSortProducts', 'boStockOffAll', 'boStockTrack', 'boWipeBills', 'boWithdrawDelete', 'closeDay', 'custPay', 'custSave', 'drawerCash', 'saveSale', 'shiftCash', 'shiftClose', 'shiftOpen', 'voidBill', 'withdraw', 'withdrawDelete', 'boUploadImage', 'boTaxSave', 'boTaxVoid'].forEach((k) => { WRITES[k] = 1; });
+const WRITES = {}; ['custAdd', 'returnBill', 'boAddOpening', 'boAdjustPoints', 'boArchive', 'boBulkForm', 'boBulkOpt', 'boCount', 'boDeleteCats', 'boDeleteProducts', 'boImportCustomers', 'boImportLoyverse', 'boImportPack', 'saveShopColor', 'notifySetup', 'notifyTest', 'notifyCapture', 'notifyForget', 'boImportStock', 'boReceive', 'boReceivePayment', 'boSaveAddons', 'boSaveCats', 'boSaveCustomer', 'boSaveProduct', 'boSaveProducts', 'boSaveSettings', 'boSaveStaff', 'boSaveTiers', 'boSetActive', 'boSetMain', 'boSetUnit', 'boSortProducts', 'boStockOffAll', 'boStockTrack', 'boWipeBills', 'boWithdrawDelete', 'closeDay', 'custPay', 'custSave', 'drawerCash', 'saveSale', 'shiftCash', 'shiftClose', 'shiftOpen', 'voidBill', 'withdraw', 'withdrawDelete', 'boUploadImage', 'boTaxSave', 'boTaxVoid'].forEach((k) => { WRITES[k] = 1; });
 const READS = { boStaff: 1, boPromoData: 1, boDrawer: 1, boDebts: 1, boProducts: 1, boCats: 1, boAddons: 1, boSettings: 1, boCustomers: 1, boPoints: 1, boReceiveLog: 1 };
 const CACHE = {};
 let BC = null; try { BC = new BroadcastChannel(LSP + 'data'); BC.onmessage = () => checkVer(true); } catch (e) { BC = null; }
@@ -2259,7 +2260,7 @@ function drawCart() {
     (c ? '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn2 sm" data-a="orders">ดูคำสั่งซื้อ</button>' + (ptOn() ? '<button class="btn2 sm" data-a="redeem"' + (c.pts > 0 ? '' : ' disabled') + '>' + (t.redeem ? 'แลกแต้มแล้ว ' + f2(t.redeem) : 'แลกแต้ม') + '</button>' : '') + '</div>' : '') + '</div>';
   if (dw().on && !dw().shift) h += '<div class="dwbar"><span>ยังไม่ได้เปิดกะ · ขายไม่ได้จนกว่าจะเปิดกะ' + (isMain() ? '' : ' (เปิดที่คอมเครื่องหลัก)') + '</span><button class="btn" data-a="view" data-v="drawer">ไปเปิดกะ</button></div>';
   if (S.custOpen) {
-    h += '<div class="picker"><input class="inp" style="border:0;border-radius:0" data-i="custq" data-k="custq" aria-label="ค้นหาลูกค้า" placeholder="ค้นชื่อ เบอร์โทร ทะเบียน หรือสแกนบัตรสมาชิก" value="' + esc(S.custQ) + '" autofocus><div id="custlist"></div></div>';
+    h += '<div class="picker"><input class="inp" style="border:0;border-radius:0" data-i="custq" data-k="custq" aria-label="ค้นหาลูกค้า" placeholder="ค้นชื่อ เบอร์โทร ทะเบียน หรือสแกนบัตรสมาชิก" value="' + esc(S.custQ) + '" autofocus><button class="custnew" data-a="custnew">+ เพิ่มลูกค้าใหม่</button><div id="custlist"></div></div>';
   }
   h += '<div class="blines">';
   if (!t.lines.length) h += '<div class="empty" style="padding:24px 0">กดสินค้าเพื่อเพิ่มลงบิล' + (S.custId ? '<div style="margin-top:10px"><button class="btn2 sm" style="color:var(--bad)" data-a="bmdel">' + ICON.del.replace('<svg', '<svg style="width:16px;height:16px;fill:currentColor;vertical-align:-3px"') + ' ลบบิลนี้</button></div>' : '') + '</div>';
@@ -2376,11 +2377,12 @@ function drawCustList() {
   const q = S.custQ.trim().toLowerCase();
   // ลูกค้าที่เลือกล่าสุดขึ้นก่อน (จำไว้ในเครื่องนี้)
   const rec = recentCusts(), rank = (c) => { const i = rec.indexOf(c.id); return i < 0 ? 1e6 : i; };
-  const all = D.custs.filter((c) => !q || (c.name + ' ' + c.phone + ' ' + c.plate + ' ' + (c.card || '')).toLowerCase().includes(q));
+  const qd = /^[\d\s-]{4,}$/.test(q) ? q.replace(/\D/g, '') : ''; /* ค้นเบอร์: ไม่สนขีด/เว้นวรรค */
+  const all = D.custs.filter((c) => !q || (c.name + ' ' + c.phone + ' ' + c.plate + ' ' + (c.card || '')).toLowerCase().includes(q) || (qd && String(c.phone || '').replace(/\D/g, '').includes(qd)));
   const list = all.slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'th')).slice(0, 300);
   box.innerHTML = (q ? '' : '<button data-a="custpick" data-n="">ลูกค้าทั่วไป</button>') + list.map((c) => '<button data-a="custpick" data-n="' + esc(c.id) + '"><b>' + esc(c.name) + '</b> <span class="mute">' + esc([c.type === 'อู่' ? 'อู่' : '', c.phone, c.plate].filter(Boolean).join(' · ')) + '</span>' + (rec.indexOf(c.id) >= 0 && rec.indexOf(c.id) < 10 ? '<span class="pill" style="float:right;font-size:11px">ล่าสุด</span>' : '') + '</button>').join('') +
-    (q && !list.length ? '<div class="mute" style="padding:10px 12px">ไม่พบลูกค้า "' + esc(S.custQ.trim()) + '"</div>' : '') +
-    (D.custs.length ? '' : '<div class="mute" style="padding:10px 12px">ยังไม่มีลูกค้า เพิ่มได้ที่หลังบ้าน → ลูกค้า / อู่</div>');
+    (q && !list.length ? '<div class="mute" style="padding:10px 12px">ไม่พบลูกค้า "' + esc(S.custQ.trim()) + '" · กด + เพิ่มลูกค้าใหม่ ด้านบนได้เลย</div>' : '') +
+    (D.custs.length || q ? '' : '<div class="mute" style="padding:10px 12px">ยังไม่มีลูกค้า · กด + เพิ่มลูกค้าใหม่ ด้านบนได้เลย</div>');
 }
 
 /* ----- เมนูบิล ----- */
@@ -2420,6 +2422,18 @@ function pickCust(id, how) {
   const c = cust(); S.tier = defTier(c);
   drawCart(); drawGrid();
   if (c && how) toast('เลือกลูกค้า ' + c.name + ' (' + how + ')' + (ptOn() ? ' · แต้ม ' + f2(c.pts || 0) : ''));
+}
+/** หน้าขาย: เพิ่มลูกค้าใหม่ · เอาคำที่พิมพ์ค้นไว้มาใส่ให้ (ตัวเลข = เบอร์ · อย่างอื่น = ชื่อ) */
+function openCustNew() {
+  const q = (S.custQ || '').trim(), isPh = /^[\d\s-]{6,}$/.test(q);
+  openModal('<h2>เพิ่มลูกค้าใหม่</h2>' +
+    '<label class="lab">ชื่อ *<input class="inp" id="cn_name" value="' + esc(isPh ? '' : q) + '" autofocus></label>' +
+    '<div class="g2"><label class="lab">เบอร์โทร<input class="inp" id="cn_phone" inputmode="tel" value="' + esc(isPh ? q : '') + '"></label><label class="lab">ทะเบียนรถ<input class="inp" id="cn_plate"></label></div>' +
+    '<label class="lab">หมายเหตุ / ที่อยู่<input class="inp" id="cn_note"></label>' +
+    '<label class="lab">บาร์โค้ดบัตรสมาชิก (ถ้ามี)<input class="inp mono" id="cn_card" placeholder="สแกนหรือพิมพ์เลขบัตร"></label>' +
+    '<div class="mute" style="font-size:13px">เพิ่มเป็นลูกค้าทั่วไป · ถ้าเป็นอู่/ให้เครดิต ตั้งต่อได้ที่หลังบ้าน → ลูกค้า / อู่</div>' +
+    '<div style="display:flex;gap:8px"><button class="btn2" style="flex:1" data-a="close">ยกเลิก</button><button class="btn" style="flex:1" data-a="cnsave">บันทึกและเลือก</button></div>');
+  setTimeout(() => { const el = $(q && !isPh ? '#cn_phone' : '#cn_name'); if (el) el.focus(); }, 50);
 }
 function openCustInfo() {
   const c = cust(); if (!c) return;
@@ -2893,7 +2907,7 @@ function qzPrinterIp() {
   if (set) return Promise.resolve(set[1]);
   if (QZ.ip !== undefined) return Promise.resolve(QZ.ip);
   const pr = LS.get('qzPrinter', '');
-  return qz.printers.details().then((l) => { const d = (l || []).find((x) => x.name === pr) || {}; const m = JSON.stringify(d).match(ipRe); QZ.ip = m ? m[1] : null; return QZ.ip; }, () => { QZ.ip = null; return null; });
+  return Promise.resolve().then(() => qz.printers.details()).then((l) => { const d = (l || []).find((x) => x.name === pr) || {}; const m = JSON.stringify(d).match(ipRe); QZ.ip = m ? m[1] : null; return QZ.ip; }, () => { QZ.ip = null; return null; });
 }
 const withTimeout = (p, ms, why) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(why)), ms))]);
 /** ทักเครื่องพิมพ์: เปิดการเชื่อมต่อไปที่เครื่องพิมพ์ (พอร์ต 9100) แล้วปิดทันที · ไม่ส่งข้อมูล ไม่เข้าคิวพิมพ์ ไม่มีกระดาษ ไม่เปิดลิ้นชัก
@@ -5102,7 +5116,7 @@ function speedCard() {
 const SET_EXTRA = { 'ชื่อเครื่องพิมพ์': 'จดไว้ว่าใช้เครื่องไหน เช่น Xprinter XP-Q80', 'IP เครื่องพิมพ์': 'เช่น 192.168.1.200 ใช้ตอนเพิ่มเครื่องพิมพ์ใน Windows (ดูขั้นตอนด้านล่าง)' };
 const SET_LABEL = { 'คำอธิบายร้าน': 'รายละเอียดเพิ่มเติม', 'ข้อความท้ายใบเสร็จ': 'ข้อความท้ายบิล' };
 const SET_DESC = { 'AI model': 'เว้นว่างไว้ = ให้ระบบเลือกเอง (สแกนใบส่งของ/สต็อกใช้ตัวเบาที่โควตาเยอะ · โปรโมชั่นใช้ตัวเก่งก่อน) ใส่ชื่อโมเดลเฉพาะตอนอยากบังคับใช้ตัวนั้นก่อน', 'ชื่อร้าน': 'บรรทัดแรกบนหัวบิล (ตัวหนา)', 'ที่อยู่': 'บรรทัดที่ 2 ใส่ลูกน้ำได้ตามต้องการ เช่น 626/1 ต.นครสวรรค์ตก, เมือง, นครสวรรค์, 60000', 'เบอร์โทร': 'บรรทัดที่ 3 พิมพ์เป็น "โทร ..."', 'คำอธิบายร้าน': 'บรรทัดที่ 4 เช่น จำหน่ายอุปกรณ์ทำสีรถยนต์ ผสมสี อัดสเปรย์ (ใช้ในใบเสร็จและใบวางบิล)', 'ข้อความท้ายใบเสร็จ': 'พิมพ์ท้ายบิล เหนือวันเวลาและเลขที่บิล' };
-const APP_VER = '2026-12-07e'; /* ต้องตรงกับ APP_VER_ ใน Code.gs */
+const APP_VER = '2026-12-08a'; /* ต้องตรงกับ APP_VER_ ใน Code.gs */
 const SET_NEW = [['ระยะตัดท้ายบิล (มม.)', 8, 'ดันกระดาษเพิ่มก่อนตัด (เฉพาะพิมพ์ผ่านตัวช่วยพิมพ์ QZ Tray) · น้อย = ตัดชิดข้อความ']];
 /** แถบเวอร์ชัน: หน้าเว็บกับเซิร์ฟเวอร์ต้องเป็นตัวเดียวกัน ไม่ตรง = ยังอัปไม่ครบ */
 function verBar() {
@@ -6100,6 +6114,14 @@ const ACT = {
   cisave: (d, el) => { const c = cust(); el.disabled = true; call('custSave', { id: c.id, name: $('#ci_name').value, phone: $('#ci_phone').value, plate: $('#ci_plate').value, note: $('#ci_note').value, card: $('#ci_card').value.trim() }).then((r) => { Object.assign(c, r); closeModal(); toast('บันทึกข้อมูลลูกค้าแล้ว'); drawCart(); }).catch((e) => { el.disabled = false; fail(e); }); },
   billprint: (d, el) => { el.disabled = true; call('getBill', d.n).then((b) => { el.disabled = false; printReceipt(b, false); toast('กำลังพิมพ์บิล ' + b.no); }).catch((e) => { el.disabled = false; fail(e); }); },
   custtoggle: () => { S.custOpen = !S.custOpen; S.custQ = ''; drawCart(); },
+  custnew: () => openCustNew(),
+  cnsave: (d, el) => {
+    const v = (k) => ($('#cn_' + k).value || '').trim(), c = { name: v('name'), phone: v('phone'), plate: v('plate'), note: v('note'), card: v('card') };
+    if (!c.name) { toast('กรุณาใส่ชื่อลูกค้า', true); $('#cn_name').focus(); return; }
+    el.disabled = true; el.textContent = 'กำลังบันทึก…';
+    call('custAdd', c).then((r) => { D.custs.push(r); closeModal(); pickCust(r.id); toast('เพิ่มลูกค้า ' + r.name + ' แล้ว · เลือกเข้าบิลแล้ว'); })
+      .catch((e) => { el.disabled = false; el.textContent = 'บันทึกและเลือก'; fail(e); });
+  },
   custpick: (d) => pickCust(d.n),
   custpick0: (d) => { S.custId = d.n; S.custOpen = false; S.redeem = 0; const c = cust(); S.tier = defTier(c); drawCart(); drawGrid(); },
   inc: (d) => { const l = S.cart[Number(d.n)]; if (!l) return; if (l.type === 'p') { const p = prodBy(l.key); if (strict() && p && !p.sub && p.stock !== '' && cartQty(l.key) + 1 > p.stock) { toast(p.name + ' เหลือในสต็อก ' + fq(p.stock), true); return; } } l.qty++; drawCart(); drawGrid(); },
@@ -6737,7 +6759,7 @@ document.addEventListener('dragstart', (e) => { const r = e.target.closest && e.
 document.addEventListener('dragover', (e) => { const r = e.target.closest && e.target.closest('.srow'); if (!r || DRAG == null) return; e.preventDefault(); document.querySelectorAll('.srow.over').forEach((x) => x.classList.remove('over')); r.classList.add('over'); });
 document.addEventListener('dragend', () => { DRAG = null; document.querySelectorAll('.srow.drag,.srow.over').forEach((x) => x.classList.remove('drag', 'over')); });
 document.addEventListener('drop', (e) => { const r = e.target.closest && e.target.closest('.srow'); if (!r || DRAG == null) return; e.preventDefault(); const O = S.bo.sort, to = Number(r.dataset.i), from = DRAG; DRAG = null; if (from === to) { openSort(); return; } const k = O.keys.splice(from, 1)[0]; O.keys.splice(to, 0, k); O.dirty = true; openSort(); });
-document.addEventListener('keydown', (e) => { if (S.pad && !$('#modal').hidden && e.key === 'Enter') { e.preventDefault(); padOk(); } else if (S.qd && $('#qd_qty') && e.key === 'Enter') { e.preventDefault(); qdOk(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && $('#cn_name') && !$('#modal').hidden && e.target.closest && e.target.closest('#modal')) { e.preventDefault(); const b = $('[data-a="cnsave"]'); if (b && !b.disabled) b.click(); return; } if (S.pad && !$('#modal').hidden && e.key === 'Enter') { e.preventDefault(); padOk(); } else if (S.qd && $('#qd_qty') && e.key === 'Enter') { e.preventDefault(); qdOk(); } });
 // มือถือ: แตะชื่อรายการในบิล → แก้จำนวน/ปริมาตร + ความคิดเห็น
 document.addEventListener('click', (e) => {
   if (S.view !== 'sell' || !e.target.closest('#cart .lnm')) return;
